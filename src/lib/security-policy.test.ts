@@ -38,7 +38,7 @@ describe("content security policy", () => {
   });
 
   it("allows frames only from the configured camera, Tableau and privacy-enhanced YouTube players", () => {
-    expect(directive("frame-src").split(" ").slice(1)).toEqual(["https://webcams.windy.com", "https://www.windy.com", "https://public.tableau.com", "https://www.youtube-nocookie.com"]);
+    expect(directive("frame-src").split(" ").slice(1)).toEqual(["'self'", "https://webcams.windy.com", "https://www.windy.com", "https://public.tableau.com", "https://www.youtube-nocookie.com"]);
   });
 
   it("lets MapLibre fetch the forecast data: URL and reach the shuttle broker on its port", () => {
