@@ -68,3 +68,13 @@ it.each([false, true])("returns focus to the map, reduced motion=%s", async redu
   expect(document.activeElement?.id).toBe("cnx-operational-map");
   expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: reduced ? "auto" : "smooth" });
 });
+
+it("phone forecast and camera selections open their own evidence destinations", async () => {
+  vi.spyOn(window, "matchMedia").mockImplementation(query => ({ matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: () => true }));
+  await act(async () => root.render(<CnxApp />));
+  const select = container.querySelector<HTMLSelectElement>("#cnx-evidence-topic")!;
+  await act(async () => { select.value = "model"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(container.querySelector('#hazard-panels [role="tab"][aria-selected="true"]')?.textContent).toContain("Flood");
+  await act(async () => { select.value = "cameras"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(container.querySelector('#hazard-panels [aria-label="River image inspection"]')).not.toBeNull();
+});

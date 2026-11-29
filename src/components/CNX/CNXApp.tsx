@@ -512,17 +512,22 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
 
   // Mobile + tablet panel tab state
   const [mobileTab, setMobileTab] = useState<
-    "watch" | "fire" | "air" | "flood" | "visitors" | "social" | "data" | "ask"
+    "watch" | "fire" | "air" | "flood" | "model" | "cameras" | "visitors" | "social" | "data" | "ask"
   >("watch");
 
+  // Both responsive compositions keep the same operational topic. News is
+  // already visible in the desktop rail, so its companion desk stays on watch.
+  const chooseEvidence = (topic: typeof deskTab | "social") => {
+    setDeskTab(topic === "social" ? "watch" : topic);
+    setMobileTab(topic === "water" ? "flood" : topic);
+  };
   const [pendingEvidence, setPendingEvidence] = useState(false);
   const openMetric = (id: ExecutiveMetric["id"] | "model" | "watch" | "haze") => {
     if (id === "haze") {
       setIsHazeOpen(true);
       return;
     }
-    setDeskTab(id === "mobility" ? "visitors" : id);
-    setMobileTab(id === "water" || id === "model" ? "flood" : id === "mobility" ? "visitors" : id);
+    chooseEvidence(id === "mobility" ? "visitors" : id);
     setView("map");
     setPendingEvidence(true);
   };
@@ -662,9 +667,9 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
         {layout.desktop && <aside aria-label={t("โต๊ะปฏิบัติการ", "Operations desk")} className="hidden min-h-0 w-[300px] shrink-0 flex-col border-l border-[var(--line)] bg-[var(--bg-raised)] xl:flex">
           <label className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-[var(--line)] px-2 text-[12px] font-semibold">
             {t("ตรวจสอบ", "Inspect")}
-            <select aria-label={t("หัวข้อโต๊ะปฏิบัติการ", "Operations desk topic")} value={deskTab} onChange={event => setDeskTab(event.target.value as typeof deskTab)} className="min-h-11 max-w-full border-0 bg-[var(--bg-raised)] text-[14px] text-[var(--ink)]">
+            <select aria-label={t("หัวข้อโต๊ะปฏิบัติการ", "Operations desk topic")} value={deskTab} onChange={event => chooseEvidence(event.target.value as typeof deskTab)} className="min-h-11 max-w-full border-0 bg-[var(--bg-raised)] text-[14px] text-[var(--ink)]">
               {([
-                ["watch", "เฝ้าระวังทั้งจังหวัด", "Province watch"], ["water", "น้ำและฝน", "Water & rain"], ["air", "อากาศ", "Air quality"], ["fire", "ไฟป่า", "Fires"], ["model", "แบบจำลอง", "Forecast models"], ["visitors", "การบิน", "Aviation"], ["cameras", "กล้อง", "Cameras"], ["data", "ข้อมูล", "Data"], ["ask", "ค้นหา", "Search"],
+                ["watch", "เฝ้าระวังทั้งจังหวัด", "Province watch"], ["water", "น้ำและฝน", "Water & rain"], ["air", "อากาศ", "Air quality"], ["fire", "ไฟป่า", "Fires"], ["model", "พยากรณ์และอ่างเก็บน้ำ", "Forecasts & reservoirs"], ["visitors", "การบิน", "Aviation"], ["cameras", "กล้อง", "Cameras"], ["data", "ข้อมูล", "Data"], ["ask", "ค้นหา", "Search"],
               ] as const).map(([id, th, en]) => <option key={id} value={id}>{t(th, en)}</option>)}
             </select>
           </label>
@@ -696,9 +701,9 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
       >
         <div className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-[var(--line)] px-3 text-[12px] font-semibold">
           <label htmlFor="cnx-evidence-topic">{t("ตรวจสอบ", "Inspect")}</label>
-          <select id="cnx-evidence-topic" aria-label={t("เลือกแผงข้อมูล", "Choose evidence panel")} value={mobileTab} onChange={event => setMobileTab(event.target.value as typeof mobileTab)} className="min-h-11 max-w-full border-0 bg-[var(--bg-raised)] text-[14px] text-[var(--ink)]">
+          <select id="cnx-evidence-topic" aria-label={t("เลือกแผงข้อมูล", "Choose evidence panel")} value={mobileTab} onChange={event => { const topic = event.target.value as typeof mobileTab; chooseEvidence(topic === "flood" ? "water" : topic); }} className="min-h-11 max-w-full border-0 bg-[var(--bg-raised)] text-[14px] text-[var(--ink)]">
             {([
-              ["watch", "เฝ้าระวัง", "Province watch"], ["flood", "น้ำและฝน", "Water & rain"], ["air", "อากาศ", "Air quality"], ["fire", "ไฟป่า", "Fires"], ["visitors", "การบิน", "Aviation"], ["social", "ข่าว", "News"], ["data", "ข้อมูล", "Data"], ["ask", "ค้นหา", "Search"],
+              ["watch", "เฝ้าระวัง", "Province watch"], ["flood", "น้ำและฝน", "Water & rain"], ["air", "อากาศ", "Air quality"], ["fire", "ไฟป่า", "Fires"], ["visitors", "การบิน", "Aviation"], ["model", "พยากรณ์และอ่างเก็บน้ำ", "Forecasts & reservoirs"], ["cameras", "กล้อง", "Cameras"], ["social", "ข่าว", "News"], ["data", "ข้อมูล", "Data"], ["ask", "ค้นหา", "Search"],
             ] as const).map(([id, th, en]) => <option key={id} value={id}>{t(th, en)}</option>)}
           </select>
           <button type="button" aria-label={t("กลับไปแผนที่", "Return to map")} onClick={returnToMap} className="ml-auto flex min-h-11 items-center px-2 text-[13px] text-[var(--cool)]">↑ {t("แผนที่", "Map")}</button>
@@ -718,6 +723,8 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
             <CnxWaterVisionPanel feed={waterVision} onShowOnMap={point => showOnMap({ ...point, amphoeTh: null })} />
             <div className="h-[300px]"><CnxFloodCamerasPanel /></div>
           </>}
+          {mobileTab === "model" && <CnxFloodPanel flood={flood} air={air} fires={fires} outlook={outlook} />}
+          {mobileTab === "cameras" && <><div className="px-3"><CameraAccess feed={cctv} /></div><CnxWaterVisionPanel feed={waterVision} onShowOnMap={point => showOnMap({ ...point, amphoeTh: null })} /><CnxFloodCamerasPanel /></>}
           {mobileTab === "visitors" && <>
             <div className="h-[320px]"><CnxVisitorPanel onData={setVisitorAnalytics} /></div>
             <CnxArrivalsPanel />
