@@ -588,7 +588,8 @@ export function riverLevelNote(gauges: RiverGauge[], catalogueCount: number | nu
   const current = gauges.filter(g => isCurrentGaugeReading(g.observedAt, nowMs));
   const withThreshold = current.filter((g) => g.criticalLevelMsl !== null);
   const historicalThreshold = gauges.find(g => g.criticalLevelMsl !== null && !isCurrentGaugeReading(g.observedAt, nowMs));
-  const tightest = current.reduce<RiverGauge | undefined>((a, b) => (a === undefined || (b.belowBankM ?? Infinity) < (a.belowBankM ?? Infinity) ? b : a), undefined);
+  const withBank = current.filter(g => typeof g.belowBankM === "number" && Number.isFinite(g.belowBankM));
+  const tightest = withBank.reduce<RiverGauge | undefined>((a, b) => (a === undefined || b.belowBankM! < a.belowBankM! ? b : a), undefined);
 
   const parts: string[] = [];
   parts.push(
@@ -625,9 +626,11 @@ export function riverLevelNote(gauges: RiverGauge[], catalogueCount: number | nu
   }
 
   if (tightest) {
-    parts.push(
-      `Closest to its bank: ${tightest.code ?? tightest.nameTh} at ${tightest.belowBankM === null ? "an unknown" : tightest.belowBankM.toFixed(2) + " m"} below bank level.`,
-    );
+    const distance = tightest.belowBankM!;
+    const relation = distance === 0 ? "at bank level" : `at ${Math.abs(distance).toFixed(2)} m ${distance < 0 ? "above" : "below"} bank level`;
+    parts.push(`Closest to its bank: ${tightest.code ?? tightest.nameTh} ${relation}.`);
+  } else if (current.length > 0) {
+    parts.push("Current gauges publish no known finite bank relations; their proximity to bank level cannot be compared.");
   }
 
   parts.push("Severity bands are this board's reading of the published bank geometry, not an upstream warning class.");

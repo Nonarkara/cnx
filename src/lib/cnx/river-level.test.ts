@@ -380,7 +380,37 @@ describe("riverLevelNote", () => {
     // on the panel, manufactured from missing data.
     const ungraded: RiverGauge = { ...PING, belowBankM: null };
     expect(ungraded.belowBankM).toBeNull();
-    expect(riverLevelNote([ungraded], 128)).toMatch(/an unknown/);
+    const note = riverLevelNote([ungraded], 128);
+    expect(note).toContain("bank level cannot be compared");
+    expect(note).not.toContain("Closest to its bank");
+  });
+
+  it("ranks only known finite current bank relations", () => {
+    const note = riverLevelNote([
+      { ...PING, belowBankM: null },
+      { ...PING, id: "nan", belowBankM: Number.NaN },
+      { ...PING, id: "infinite", belowBankM: Number.POSITIVE_INFINITY },
+      { ...TRI, belowBankM: 1.2 },
+    ], 128);
+    expect(note).toContain("Closest to its bank: CHM003 at 1.20 m below bank level");
+  });
+
+  it("does not claim a closest bank relation when every current distance is non-finite", () => {
+    const note = riverLevelNote([{ ...PING, belowBankM: Number.NaN }], null);
+    expect(note).toContain("bank level cannot be compared");
+    expect(note).not.toContain("Closest to its bank");
+  });
+
+  it("describes a negative bank distance as above bank level", () => {
+    const note = riverLevelNote([{ ...TRI, belowBankM: -0.1 }], null);
+    expect(note).toContain("at 0.10 m above bank level");
+    expect(note).not.toContain("-0.10 m below");
+  });
+
+  it("describes a zero bank distance as at bank level", () => {
+    const note = riverLevelNote([{ ...TRI, belowBankM: 0 }], null);
+    expect(note).toContain("Closest to its bank: CHM003 at bank level");
+    expect(note).not.toContain("0.00 m below bank level");
   });
 
   it("flags that the severity band is ours, not the upstream's", () => {
