@@ -78,3 +78,16 @@ it("phone forecast and camera selections open their own evidence destinations", 
   await act(async () => { select.value = "cameras"; select.dispatchEvent(new Event("change", { bubbles: true })); });
   expect(container.querySelector('#hazard-panels [aria-label="River image inspection"]')).not.toBeNull();
 });
+
+it("does not hijack native selector typing with global story/manual shortcuts", async () => {
+  vi.spyOn(window, "matchMedia").mockImplementation(query => ({ matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: () => true }));
+  await act(async () => root.render(<CnxApp />));
+  const select = container.querySelector<HTMLSelectElement>("#cnx-evidence-topic")!;
+  select.focus();
+  for (const key of ["m", "s"]) {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    await act(async () => select.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(false);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+  }
+});
