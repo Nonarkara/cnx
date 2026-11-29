@@ -1,0 +1,81 @@
+name: One-off dependency lock refresh
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - .github/workflows/dependency-refresh.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-refresh-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    if: github.event.pull_request.head.ref == 'codex/dependency-refresh-2026-11-29' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.12.0"
+
+      - name: Resolve only the targeted dependency corrections
+        id: refresh
+        run: |
+          git show e56adeb398b076651766210a503a0d9918069ca2:package.json > package.json
+          git show e56adeb398b076651766210a503a0d9918069ca2:package-lock.json > package-lock.json
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          pkg.dependencies.next = "16.4.6";
+          pkg.dependencies["@opennextjs/cloudflare"] = "1.20.19";
+          pkg.devDependencies["eslint-config-next"] = "16.4.6";
+          delete pkg.overrides["@node-minify/core"];
+          fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          JS
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm update typescript-eslint @typescript-eslint/eslint-plugin @typescript-eslint/parser @typescript-eslint/typescript-estree @typescript-eslint/type-utils @typescript-eslint/utils --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff -- package.json package-lock.json > dependency-refresh.patch
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          fs.writeFileSync("dependency-refresh-summary.json", JSON.stringify({
+            source: "e56adeb398b076651766210a503a0d9918069ca2",
+            node: process.version,
+            next: pkg.dependencies.next,
+            adapter: pkg.dependencies["@opennextjs/cloudflare"],
+            eslintConfig: pkg.devDependencies["eslint-config-next"],
+            packageCount: Object.keys(lock.packages).length,
+            scriptsExecuted: false,
+            repositoryWrites: false
+          }, null, 2) + "\n");
+          JS
+
+      - name: Audit the resulting lock
+        run: npm audit --package-lock-only --json > dependency-audit.json
+
+      - name: Retain reviewable package pair and advisory report
+        if: always() && steps.refresh.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnx-dependency-refresh-${{ github.run_id }}
+          path: |
+            package.json
+            package-lock.json
+            dependency-refresh.patch
+            dependency-refresh-summary.json
+            dependency-audit.json
+          if-no-files-found: error
+          retention-days: 3
