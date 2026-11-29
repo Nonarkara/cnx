@@ -130,10 +130,18 @@ export async function listAll(
       );
     }
     const result = json?.result;
-    if (!result) break;
+    if (json?.success !== true || !result || typeof result !== "object" || Array.isArray(result)
+      || !Array.isArray(result.results) || !Number.isSafeInteger(result.count) || result.count < 0 || result.results.length > result.count) {
+      throw new Error(`invalid package_search response for "${q}"`);
+    }
     const { results, count } = result;
     if (expected === null) expected = count;
     for (const r of results) {
+      if (!r || typeof r !== "object" || Array.isArray(r)
+        || (r.id != null && (typeof r.id !== "string" || !r.id.trim()))
+        || ![r.id, r.name].some(value => typeof value === "string" && value.trim())) {
+        throw new Error(`invalid package_search package for "${q}"`);
+      }
       const key = r.id || r.name;
       if (!out.has(key)) out.set(key, r);
     }
