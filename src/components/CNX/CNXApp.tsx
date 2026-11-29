@@ -694,15 +694,15 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
         aria-label={t("แผงข้อมูล", "Mobile panels")}
         className="flex flex-col border-t border-[var(--line)] bg-[var(--bg-raised)] xl:hidden"
       >
-        <label className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-[var(--line)] px-3 text-[12px] font-semibold">
-          {t("ตรวจสอบ", "Inspect")}
-          <select aria-label={t("เลือกแผงข้อมูล", "Choose evidence panel")} value={mobileTab} onChange={event => setMobileTab(event.target.value as typeof mobileTab)} className="min-h-11 max-w-full border-0 bg-[var(--bg-raised)] text-[14px] text-[var(--ink)]">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-[var(--line)] px-3 text-[12px] font-semibold">
+          <label htmlFor="cnx-evidence-topic">{t("ตรวจสอบ", "Inspect")}</label>
+          <select id="cnx-evidence-topic" aria-label={t("เลือกแผงข้อมูล", "Choose evidence panel")} value={mobileTab} onChange={event => setMobileTab(event.target.value as typeof mobileTab)} className="min-h-11 max-w-full border-0 bg-[var(--bg-raised)] text-[14px] text-[var(--ink)]">
             {([
               ["watch", "เฝ้าระวัง", "Province watch"], ["flood", "น้ำและฝน", "Water & rain"], ["air", "อากาศ", "Air quality"], ["fire", "ไฟป่า", "Fires"], ["visitors", "การบิน", "Aviation"], ["social", "ข่าว", "News"], ["data", "ข้อมูล", "Data"], ["ask", "ค้นหา", "Search"],
             ] as const).map(([id, th, en]) => <option key={id} value={id}>{t(th, en)}</option>)}
           </select>
           <button type="button" aria-label={t("กลับไปแผนที่", "Return to map")} onClick={returnToMap} className="ml-auto flex min-h-11 items-center px-2 text-[13px] text-[var(--cool)]">↑ {t("แผนที่", "Map")}</button>
-        </label>
+        </div>
         <div className="bg-[var(--bg-raised)]">
           {mobileTab === "watch" && <>
               <CnxWatchBoard metrics={metrics} firesRfd={firesRfd} aerosol={aerosol} smoke={smoke} hazeVision={hazeVision} dustboy={dustboy} weatherLayers={weatherLayers} riverGauges={riverGauges} rain={rain} outlook={outlook} onOpenMetric={openMetric}
