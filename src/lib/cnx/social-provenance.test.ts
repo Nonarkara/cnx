@@ -126,3 +126,28 @@ describe("multilingual social provenance", () => {
     }
   });
 });
+
+describe("partial news-feed failure wording", () => {
+  it.each(["standard", "multilingual"])("%s retains actual articles and calls a GDELT outage partial", async mode => {
+    vi.resetModules();
+    stubFeed(url => url.includes("gdeltproject") ? blocked() : new Response(RSS));
+    const social = await import("./social");
+    const result = mode === "standard" ? await social.fetchCnxSocial() : await social.fetchCnxSocialMultilingual(["Japan"]);
+    expect(result.items.length).toBeGreaterThan(0);
+    expect(result.provenance).toBe("live");
+    expect(result.sources.googleNewsTh.state).toBe("ok");
+    expect(result.sources.gdelt.state).toBe("failed");
+    expect(result.unavailableReason).toContain("Some news feeds could not be read");
+    expect(result.unavailableReason).toContain("GDELT");
+    expect(result.unavailableReason).toContain("coverage is partial");
+    expect(result.unavailableReason).not.toContain("Could not read the news feeds");
+  });
+  it("keeps the total-read-failure wording when no source responds", async () => {
+    stubFeed(() => blocked());
+    const result = await load();
+    expect(result.provenance).toBe("unavailable");
+    expect(result.items).toEqual([]);
+    expect(result.unavailableReason).toContain("Could not read the news feeds");
+    expect(result.unavailableReason).not.toContain("Other sources responded");
+  });
+});

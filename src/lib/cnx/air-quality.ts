@@ -1,12 +1,7 @@
-// CNX air quality module.
-//
-// Live: Open-Meteo CAMS (Copernicus Atmosphere Monitoring Service)
-// global air-quality forecast (free, no key). The /v1/air-quality
-// endpoint gives PM2.5 / PM10 / O3 at hourly cadence; we pin to the
-// last hourly reading per station.
-//
-// Burning-season watch metric: the fraction of stations with PM2.5
-// above 50 µg/m³ (Thailand's "unhealthy" threshold) → provinceAvgAqiLevel.
+// CNX air quality: measured PCD Air4Thai monitors and separately labelled
+// Open-Meteo CAMS model grid evidence. Only current PCD observations drive
+// the reported measured average; a model cannot fill a missing measurement.
+// The average covers reporting stations, not every place in the province.
 
 import type { AirQualityResponse, AirStation, SeverityLevel, OfficeNotice } from "../../types/cnx";
 import { CNX_PROVINCE } from "./config";
@@ -115,8 +110,8 @@ let cache: { at: number; data: AirQualityResponse } | null = null;
 const TTL_MS = 5 * 60_000;
 
 /** Ground monitors (PCD Air4Thai) come first and drive the province
- *  average when any is reporting; Open-Meteo's CAMS model grid points fill
- *  in space and are the fallback average. If both fail the response is
+ *  measured average; Open-Meteo's CAMS grid remains separately labelled
+ *  model evidence and cannot fill a missing ground-monitor average. If both fail the response is
  *  empty — no invented readings, and no advisory attributed to an agency
  *  that did not issue one. */
 export async function fetchCnxAirQuality(): Promise<AirQualityResponse> {
@@ -124,11 +119,10 @@ export async function fetchCnxAirQuality(): Promise<AirQualityResponse> {
   const now = new Date().toISOString();
   const [ground, model] = await Promise.all([fetchAir4Thai(), fetchOpenMeteo()]);
   const stations = [...ground, ...(model ?? [])];
-  const basis = ground.length > 0 ? ground : model ?? [];
-  const withPm = basis.filter((s) => typeof s.pm25 === "number");
+  const withPm = ground.filter((s) => typeof s.pm25 === "number");
   const avg = withPm.length > 0 ? withPm.reduce((a, s) => a + (s.pm25 ?? 0), 0) / withPm.length : null;
   const level = avg === null ? undefined : severityForPm25(avg);
-  const basisLabel = ground.length > 0 ? `${ground.length} PCD ground monitor(s)` : "Open-Meteo CAMS model";
+  const basisLabel = `${ground.length} PCD ground monitor(s)`;
   const office: OfficeNotice | undefined =
     level === "alert" || level === "critical"
       ? {

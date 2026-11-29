@@ -31,8 +31,8 @@ Hua Lin, Chaeng Katam) traced in gold.
 ## 1. Prerequisites
 
 - macOS 14+ (Apple Silicon or Intel) or Linux x86_64
-- **Node 22.12+ within 22.x** (`nvm use` reads `.nvmrc` — Vitest and Wrangler
-  require Node 22; Node 26 hangs on the opennextjs bundler)
+- **Node 22.22.2+ within 22.x** (`nvm use` reads `.nvmrc` — CI and the current ESLint/Workers toolchain
+  use the same supported Node 22 runtime)
 - A Cloudflare account with the `cnx.nonarkara.org` zone on it
 - 8 GB RAM minimum (16 GB recommended for `next build` parallelism)
 
@@ -84,9 +84,9 @@ The build chain runs `next build` + `@opennextjs/cloudflare build` +
 import and stubs `unenv/internal/tty/write-stream` — both required for
 the OpenNext adapter). Expected wall time: 2–4 min on Node 22.
 
-> **If the build hangs at 0% CPU**: you've hit Node 26's `process.nextTick`
-> stall on the opennextjs bundler (memory note `Node 26 + @opennextjs/cloudflare`).
-> Switch to the pinned Node 22 via `nvm use` and inspect the build log.
+> **If the build hangs at 0% CPU**: confirm `node --version` matches `.nvmrc`,
+> run `nvm use`, and inspect the build log. Other Node major versions are outside
+> this project's tested runtime range.
 > Preserve other projects’ services; do not stop them to make room for a build. If still hung after 5
 > minutes, kill it and retry — the hang is intermittent and load-dependent.
 

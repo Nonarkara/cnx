@@ -223,7 +223,14 @@ export async function fetchCnxTwin(): Promise<CnxTwinResponse> {
     ? { maxMm: wettest.max, districtTh: wettest.th, districtEn: wettest.en, heavyGauges: rainGauges.bands.heavy + rainGauges.bands["very-heavy"], observedAt: rainGauges.wettest!.observedAt }
     : null;
 
-  const pm25_now = air.provinceAvgPm25 ?? null;
+  // Only fresh PCD measurements belong in the measured-air axis. Model
+  // grid points remain available on the air feed and in forecast fields.
+  const measuredAir = (air.stations ?? []).filter(station => station.source === "pcd"
+    && typeof station.pm25 === "number" && Number.isFinite(station.pm25) && station.pm25 >= 0
+    && isCurrentGaugeReading(station.observedAt ?? ""));
+  const pm25_now = measuredAir.length
+    ? Math.round(measuredAir.reduce((sum, station) => sum + station.pm25!, 0) / measuredAir.length)
+    : null;
   const pingCapacity = flood.pingCapacityFraction ?? null;
   const stationsRising = flood.gauges.filter((g) => g.trend === "rising").length;
   const stationsTotal = flood.gauges.length;

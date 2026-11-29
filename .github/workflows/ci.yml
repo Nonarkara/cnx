@@ -21,9 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Vitest 5 requires Node >=22.12; Wrangler also requires Node 22.
-        # Exercise the supported floor, matching .nvmrc and package engines.
-        node: ["22.12.0"]
+        # Current ESLint transitives need a newer Node 22 minor; keep the
+        # tested floor aligned with .nvmrc and package engines.
+        node: ["22.22.2"]
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +64,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           # Same supported floor as the test matrix and local runtime pin.
-          node-version: "22.12.0"
+          node-version: "22.22.2"
           cache: npm
 
       - name: Install
