@@ -90,11 +90,16 @@ function validPm(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-// An unzoned publisher timestamp is not enough to infer an observation age.
-function observationTime(value: unknown): string | null {
+// Match the district feed's declared three-hour freshness SLO. A zoned
+// timestamp is required; publisher clock mistakes are never timezone-repaired.
+const MAX_OBSERVATION_AGE_MS = 3 * 60 * 60_000;
+function sourceTime(value: unknown): number | null {
   if (typeof value !== "string" || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return null;
   const at = Date.parse(value);
-  return Number.isFinite(at) && at <= Date.now() + 5 * 60_000 ? new Date(at).toISOString() : null;
+  return Number.isFinite(at) ? at : null;
+}
+function currentTime(at: number | null, now: number): at is number {
+  return at !== null && at <= now + 5 * 60_000 && now - at <= MAX_OBSERVATION_AGE_MS;
 }
 
 export async function fetchCnxGistdaPm25(fetchImpl: typeof fetch = fetch): Promise<GistdaPm25Response> {
@@ -112,44 +117,70 @@ export async function fetchCnxGistdaPm25(fetchImpl: typeof fetch = fetch): Promi
       throw new Error(`gistda status ${json.status}`);
     }
     const d = json.data;
-    if (!validPm(d.pm25) || !d.loc) throw new Error("GISTDA reading missing or invalid");
-    const history24h = (d.graphHistory24hrs ?? [])
-      .filter(([pm]) => validPm(pm))
-      .map(([pm25, ts]) => ({ pm25, ts }));
-    const observationTimes = history24h.map((p) => observationTime(p.ts)).filter((t): t is string => t !== null).sort();
-    const amphoe: CnAmphoe[] = (d.pm25_amphoe ?? [])
-      .filter((a) => a.ap_idn >= 5001 && a.ap_idn <= 5025 && validPm(a.pm25) && validPm(a.pm25Avg24hr))
-      .map((a) => ({
-        ap_tn: a.ap_tn,
-        ap_en: a.ap_en,
-        ap_idn: a.ap_idn,
-        pm25: a.pm25,
-        pm25Avg24hr: a.pm25Avg24hr,
-        dt: a.dt,
-        severity: severityForPm25(a.pm25),
-      }))
-      .sort((a, b) => b.pm25 - a.pm25);
-    const provinceAvg =
-      amphoe.reduce((a, x) => a + x.pm25, 0) / Math.max(1, amphoe.length);
+    const now = Date.now();
+    const history = Array.isArray(d.graphHistory24hrs) ? d.graphHistory24hrs : [];
+    // Select the newest SOURCE clock before rejecting dates or PM values.
+    // Otherwise an older eligible sample can falsely date d.pm25 as current.
+    const clocks = history.map(point => Array.isArray(point) ? sourceTime(point[1]) : null);
+    const latest = clocks.length && clocks.every((at): at is number => at !== null) ? Math.max(...clocks) : null;
+    const latestSamples = history.filter((_, i) => clocks[i] === latest);
+    const localVerified = validPm(d.pm25) && Boolean(d.loc) && currentTime(latest, now)
+      && latestSamples.every(point => validPm(point[0]) && point[0] === d.pm25);
+    const history24h = localVerified ? history.filter(point => validPm(point[0])).map(([pm25, ts]) => ({ pm25, ts })) : [];
+    const districts = Array.isArray(d.pm25_amphoe) ? d.pm25_amphoe : [];
+    const byId = new Map<number, { at: number; row: RawData["pm25_amphoe"][number]; conflict: boolean }>();
+    const unknownClockIds = new Set<number>();
+    for (const district of districts) {
+      if (!district || !Number.isInteger(district.ap_idn) || district.ap_idn < 5001 || district.ap_idn > 5025) continue;
+      const at = sourceTime(district.dt);
+      if (at === null) { unknownClockIds.add(district.ap_idn); continue; }
+      const existing = byId.get(district.ap_idn);
+      // Keep the newest publisher row before checking eligibility, so a future
+      // or invalid newest value cannot be replaced with an older safe-looking one.
+      if (!existing || at > existing.at) {
+        byId.set(district.ap_idn, { at, row: district, conflict: false });
+      } else if (at === existing.at
+        && (existing.row.pm25 !== district.pm25 || existing.row.pm25Avg24hr !== district.pm25Avg24hr)) {
+        existing.conflict = true;
+      }
+    }
+    const amphoe: CnAmphoe[] = [];
+    for (const [id, { at, row, conflict }] of byId) {
+      if (unknownClockIds.has(id) || conflict || !currentTime(at, now) || !validPm(row.pm25) || !validPm(row.pm25Avg24hr)) continue;
+      amphoe.push({
+        ap_tn: row.ap_tn, ap_en: row.ap_en, ap_idn: row.ap_idn,
+        pm25: row.pm25, pm25Avg24hr: row.pm25Avg24hr, dt: row.dt,
+        severity: severityForPm25(row.pm25),
+      });
+    }
+    amphoe.sort((a, b) => b.pm25 - a.pm25);
+    const provinceAvg = amphoe.length ? amphoe.reduce((sum, district) => sum + district.pm25, 0) / amphoe.length : null;
+    const observedAt = localVerified ? new Date(latest!).toISOString()
+      : amphoe.length ? new Date(Math.max(...amphoe.map(district => Date.parse(district.dt)))).toISOString() : null;
+    const provenanceNote = !localVerified
+      ? "GISTDA local clock validation failed: no verified recent zoned time matching the latest source value. Only independently time-verified district estimates, if any, are shown; missing estimates are not an all-clear."
+      : amphoe.length < districts.length
+        ? "GISTDA district clock/value validation excluded unverifiable, stale, future or duplicate rows; omitted districts are unknown, not clean air."
+        : null;
     return {
       generatedAt: new Date().toISOString(),
       location: { lat, lon },
       locName: {
-        th: d.loc.loctext,
-        en: d.loc.loctext_en,
-        ap_th: d.loc.ap_tn,
-        ap_en: d.loc.ap_en,
+        th: d.loc?.loctext ?? "เชียงใหม่",
+        en: d.loc?.loctext_en ?? "Chiang Mai",
+        ap_th: d.loc?.ap_tn ?? "เมืองเชียงใหม่",
+        ap_en: d.loc?.ap_en ?? "Mueang Chiang Mai",
       },
-      provenance: "live",
-      provenanceNote: null,
-      observedAt: observationTimes.at(-1) ?? null,
-      pm25: d.pm25,
-      pm25Avg24hrs: validPm(d.pm25Avg24hrs) ? d.pm25Avg24hrs : null,
-      pm25Aqi: validPm(d.pm25_aqi) ? d.pm25_aqi : null,
-      severity: severityForPm25(d.pm25),
+      provenance: localVerified || amphoe.length > 0 ? "live" : "unavailable",
+      provenanceNote,
+      observedAt,
+      pm25: localVerified ? d.pm25 : null,
+      pm25Avg24hrs: localVerified && validPm(d.pm25Avg24hrs) ? d.pm25Avg24hrs : null,
+      pm25Aqi: localVerified && validPm(d.pm25_aqi) ? d.pm25_aqi : null,
+      severity: localVerified ? severityForPm25(d.pm25) : "unknown",
       history24h,
       amphoe,
-      provinceAveragePm25: amphoe.length ? Math.round(provinceAvg * 10) / 10 : null,
+      provinceAveragePm25: provinceAvg === null ? null : Math.round(provinceAvg * 10) / 10,
       worstAmphoe: amphoe[0] ?? null,
     };
   } catch {
