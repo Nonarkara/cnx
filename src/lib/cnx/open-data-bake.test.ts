@@ -29,7 +29,7 @@ function scriptedFetch(responses: Array<{ status: number; body?: unknown }>) {
 
 const page = (ids: string[], count: number) => ({
   status: 200,
-  body: { result: { count, results: ids.map((id) => ({ id, name: id })) } },
+  body: { success: true, result: { count, results: ids.map((id) => ({ id, name: id })) } },
 });
 
 const noSleep = async () => {};
@@ -87,7 +87,7 @@ describe("the enumeration is a population, not a sample", () => {
   it("refuses to return a short list when a page went missing", async () => {
     // The count says 3, the upstream hands back 2 and then nothing. The
     // crawl must FAIL rather than hand back a list that looks complete.
-    const { impl } = scriptedFetch([page(["a", "b"], 3), { status: 200, body: { result: { count: 3, results: [] } } }]);
+    const { impl } = scriptedFetch([page(["a", "b"], 3), { status: 200, body: { success: true, result: { count: 3, results: [] } } }]);
     await expect(
       listAll("เชียงใหม่", {
         fetchImpl: impl as unknown as typeof fetch,
@@ -121,4 +121,29 @@ describe("the enumeration is a population, not a sample", () => {
     });
     expect(out.map((p) => p.id)).toEqual(["a", "b", "c"]);
   });
+});
+
+it("rejects a malformed CKAN body rather than reporting an empty complete enumeration", async () => {
+  const { impl } = scriptedFetch([{ status: 200, body: {} }]);
+  await expect(listAll("เชียงใหม่", { fetchImpl: impl as unknown as typeof fetch, attempts: 1, sleepImpl: noSleep })).rejects.toThrow(/invalid.*response/i);
+});
+
+it.each([
+  null, { success: false, result: { count: 1, results: [{ id: "a" }] } },
+  { success: true }, { success: true, result: { count: "1", results: [] } },
+  { success: true, result: { count: -1, results: [] } },
+  { success: true, result: { count: 1.5, results: [] } },
+  { success: true, result: { count: 1, results: null } },
+])("rejects malformed/API-error catalogue response %j", async body => {
+  const { impl } = scriptedFetch([{ status: 200, body }]);
+  await expect(listAll("เชียงใหม่", { fetchImpl: impl as unknown as typeof fetch, attempts: 1, sleepImpl: noSleep })).rejects.toThrow(/invalid.*response/i);
+});
+it("rejects packages without a usable identifier", async () => {
+  const { impl } = scriptedFetch([{ status: 200, body: { success: true, result: { count: 1, results: [{}] } } }]);
+  await expect(listAll("เชียงใหม่", { fetchImpl: impl as unknown as typeof fetch, attempts: 1, sleepImpl: noSleep })).rejects.toThrow(/invalid.*package/i);
+});
+
+it("rejects a whitespace-only dataset id even when a name is supplied", async () => {
+  const { impl } = scriptedFetch([{ status: 200, body: { success: true, result: { count: 1, results: [{ id: "   ", name: "valid-name" }] } } }]);
+  await expect(listAll("เชียงใหม่", { fetchImpl: impl as unknown as typeof fetch, attempts: 1, sleepImpl: noSleep })).rejects.toThrow(/invalid.*package/i);
 });
