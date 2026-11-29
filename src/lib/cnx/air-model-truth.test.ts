@@ -6,13 +6,36 @@ function feed(pm: (number | null)[], aod: (number | null)[] = [0.1, 0.2, 0.9]) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("air4thai") ? { stations: [] } : { hourly: { time: [NOW / 1000 - 5400, NOW / 1000 - 1800, NOW / 1000 + 1800], pm2_5: pm, aerosol_optical_depth: aod } }), { status: 200 })));
 }
 describe("current model conditions", () => {
-  it("uses the current hour and one actual CAMS grid point", async () => {
+  it("keeps the current CAMS grid point separate from the measured average", async () => {
     feed([10, 20, 900]);
     const data = await (await import("./air-quality")).fetchCnxAirQuality();
     expect(data.stations).toHaveLength(1);
-    expect(data.provinceAvgPm25).toBe(20);
+    expect(data.provinceAvgPm25).toBeUndefined();
+    expect(data.provinceAvgAqiLevel).toBeUndefined();
+    expect(data.office).toBeUndefined();
+    expect(data.stations[0]).toMatchObject({ pm25: 20, source: "open-meteo" });
     expect(data.stations[0].observedAt).toBe("2026-10-02T06:00:00.000Z");
     expect(data.stations[0].name).toMatch(/model grid/);
+  });
+  it("does not publish low modeled PM as a measured average when every PCD request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("air4thai")
+      ? new Response("unavailable", { status: 503 })
+      : Response.json({ hourly: { time: [NOW / 1000 - 1800], pm2_5: [1] } })));
+    const data = await (await import("./air-quality")).fetchCnxAirQuality();
+    expect(data.stations).toHaveLength(1);
+    expect(data.stations[0]).toMatchObject({ source: "open-meteo", pm25: 1 });
+    expect(data.provinceAvgPm25).toBeUndefined();
+    expect(data.provinceAvgAqiLevel).toBeUndefined();
+    expect(data.office).toBeUndefined();
+  });
+  it("derives the measured average from PCD monitors while retaining the model grid", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.includes("air4thai")
+      ? { stations: [34, 46].map((pm, i) => ({ stationID: `test-${i}`, areaTH: "เชียงใหม่", lat: "18.8", long: "99", AQILast: { date: "2026-10-02", time: "13:00", PM25: { value: String(pm) } } })) }
+      : { hourly: { time: [NOW / 1000 - 1800], pm2_5: [1] } })));
+    const data = await (await import("./air-quality")).fetchCnxAirQuality();
+    expect(data.provinceAvgPm25).toBe(40);
+    expect(data.stations.filter(station => station.source === "pcd")).toHaveLength(2);
+    expect(data.stations.find(station => station.source === "open-meteo")?.pm25).toBe(1);
   });
   it("does not invent a reading for missing PM2.5", async () => {
     feed([10, null, 900]);

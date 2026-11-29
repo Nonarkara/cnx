@@ -330,7 +330,8 @@ async function fetchRssFeed(
 /** Turn per-source outcomes into the operator-facing reason. */
 function socialUnavailableReason(sources: SocialListeningResponse["sources"]): string | null {
   const { multilingual = {}, ...core } = sources;
-  const failed = [...Object.entries(core), ...Object.entries(multilingual)].filter(([, o]) => o.state === "failed");
+  const outcomes = [...Object.entries(core), ...Object.entries(multilingual)];
+  const failed = outcomes.filter(([, o]) => o.state === "failed");
   if (failed.length === 0) return null;
   const names: Record<string, string> = {
     googleNewsTh: "Google News (Thai)",
@@ -340,6 +341,9 @@ function socialUnavailableReason(sources: SocialListeningResponse["sources"]): s
   const detail = failed
     .map(([k, o]) => `${names[k] ?? `Google News (${k})`}: ${o.state === "failed" ? o.detail : "?"}`)
     .join("; ");
+  if (outcomes.some(([, outcome]) => outcome.state === "ok")) {
+    return `Some news feeds could not be read — ${detail}. Other sources responded; coverage is partial. A failed source is not evidence of no news.`;
+  }
   return `Could not read the news feeds — ${detail}. This is a read failure, not an absence of news.`;
 }
 

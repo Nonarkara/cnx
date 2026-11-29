@@ -283,6 +283,41 @@ describe("isPingMainstem / newestObservation", () => {
 });
 
 describe("riverLevelNote", () => {
+  beforeEach(() => vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-02T06:00:00.000Z")));
+  afterEach(() => vi.restoreAllMocks());
+
+  it("does not describe a stale P.1 reading or stale tightest gauge as current", () => {
+    const now = Date.parse("2026-11-29T14:30:00.000Z");
+    const old: RiverGauge = { ...PING, observedAt: "2026-11-29T05:00:00.000Z", belowBankM: 0.1 };
+    const fresh: RiverGauge = { ...TRI, observedAt: "2026-11-29T14:10:00.000Z", belowBankM: 1.2 };
+    const note = riverLevelNote([old, fresh], 128, now);
+    expect(note).toContain("1 within the last 3 hours; 1 older");
+    expect(note).toContain("P.1 publishes an official critical level of 304.20");
+    expect(note).toContain("2026-11-29T05:00:00.000Z");
+    expect(note).toContain("present conditions at that station are unverified");
+    expect(note).not.toContain("it is reading");
+    expect(note).toMatch(/Closest to its bank: CHM003/);
+  });
+
+  it("keeps an all-historical response explicitly unverified", () => {
+    const now = Date.parse("2026-11-29T14:30:00.000Z");
+    const note = riverLevelNote([PING, TRI], 128, now);
+    expect(note).toContain("0 within the last 3 hours; 2 older");
+    expect(note).toContain("current river conditions are unverified");
+    expect(note).not.toContain("Closest to its bank");
+    expect(note).not.toContain("it is reading");
+  });
+
+  it.each<[number, boolean]>([
+    [3 * 3_600_000, true], [3 * 3_600_000 + 1, false],
+    [-5 * 60_000, true], [-5 * 60_000 - 1, false],
+  ])("uses the verdict's exact freshness boundary (%i ms)", (age, current) => {
+    const now = Date.parse("2026-11-29T14:30:00.000Z");
+    const gauge = { ...PING, observedAt: new Date(now - age).toISOString() };
+    const note = riverLevelNote([gauge], null, now);
+    expect(note.includes("it is reading")).toBe(current);
+    expect(note).toContain(`${current ? 1 : 0} within the last 3 hours`);
+  });
   it("says an empty set is an absence of measurement, not safety", () => {
     const n = riverLevelNote([], null);
     expect(n).toMatch(/not a measurement of absence/i);
@@ -296,6 +331,25 @@ describe("riverLevelNote", () => {
     expect(n).toContain("P.1");
     expect(n).toContain("304.20");
     expect(n).toMatch(/2\.42 m below that threshold/);
+  });
+
+  it("keeps a missing critical-level headroom unknown instead of throwing or inventing zero", () => {
+    const note = riverLevelNote([{ ...PING, headroomM: null }], null);
+    expect(note).toContain("distance from that threshold is unavailable");
+    expect(note).not.toContain("below that threshold");
+    expect(note).not.toContain("0.00 m");
+  });
+
+  it("describes a negative critical-level headroom as above the threshold", () => {
+    const note = riverLevelNote([{ ...PING, headroomM: -0.24, levelMsl: 304.44 }], null);
+    expect(note).toContain("0.24 m above that threshold");
+    expect(note).not.toContain("-0.24 m below");
+  });
+
+  it("describes zero critical-level headroom as at the threshold", () => {
+    const note = riverLevelNote([{ ...PING, headroomM: 0, levelMsl: 304.2 }], null);
+    expect(note).toContain("at that threshold");
+    expect(note).not.toContain("0.00 m below");
   });
 
   it("gives the catalogue as context, never as a denominator", () => {

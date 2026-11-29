@@ -160,6 +160,7 @@
 // from the edge that 429s, and the axis goes blind — honestly, with the
 // reason naming the throttle.
 
+import { isCurrentGaugeReading } from "./verdict";
 import { readRelayJson } from "./relay-kv";
 import {
   RIVER_LEVEL_KV_KEY,
@@ -579,19 +580,24 @@ export function newestObservation(gauges: RiverGauge[]): string | null {
  * the highest reading in the set is named, and the absence of a
  * threshold at a station is stated.
  */
-export function riverLevelNote(gauges: RiverGauge[], catalogueCount: number | null): string {
+export function riverLevelNote(gauges: RiverGauge[], catalogueCount: number | null, nowMs = Date.now()): string {
   if (gauges.length === 0) {
     return "No gauge in the Ping basin reported a reading at the time of this call. That is an absence of measurement, not a measurement of absence: nothing here says the river is safe.";
   }
   const mainstem = gauges.filter(isPingMainstem);
-  const withThreshold = gauges.filter((g) => g.criticalLevelMsl !== null);
-  const tightest = gauges.reduce((a, b) => ((a?.belowBankM ?? Infinity) <= (b?.belowBankM ?? Infinity) ? a : b), gauges[0]);
+  const current = gauges.filter(g => isCurrentGaugeReading(g.observedAt, nowMs));
+  const withThreshold = current.filter((g) => g.criticalLevelMsl !== null);
+  const historicalThreshold = gauges.find(g => g.criticalLevelMsl !== null && !isCurrentGaugeReading(g.observedAt, nowMs));
+  const tightest = current.reduce<RiverGauge | undefined>((a, b) => (a === undefined || (b.belowBankM ?? Infinity) < (a.belowBankM ?? Infinity) ? b : a), undefined);
 
   const parts: string[] = [];
   parts.push(
     `${gauges.length} gauge${gauges.length === 1 ? "" : "s"} in the Ping basin reported a reading` +
       (mainstem.length ? `, ${mainstem.length} on the Ping mainstem` : "") + ".",
   );
+
+  parts.push(`${current.length} within the last 3 hours; ${gauges.length - current.length} older or timestamp-unverifiable readings are retained as history, not current river conditions.`);
+  if (current.length === 0) parts.push("No current gauge observation is available; current river conditions are unverified.");
 
   if (catalogueCount !== null) {
     // Deliberately NOT "N of 128 reported". The catalogue is province-wide
@@ -604,11 +610,18 @@ export function riverLevelNote(gauges: RiverGauge[], catalogueCount: number | nu
 
   if (withThreshold.length > 0) {
     const g = withThreshold[0];
+    const headroom = g.headroomM;
+    const relation = headroom === null
+      ? "its distance from that threshold is unavailable"
+      : headroom === 0 ? "at that threshold"
+        : `${Math.abs(headroom).toFixed(2)} m ${headroom < 0 ? "above" : "below"} that threshold`;
     parts.push(
-      `${g.code ?? g.nameTh} publishes an official critical level of ${g.criticalLevelMsl!.toFixed(2)} m above sea level; it is reading ${g.levelMsl.toFixed(2)} m, ${g.headroomM!.toFixed(2)} m below that threshold.`,
+      `${g.code ?? g.nameTh} publishes an official critical level of ${g.criticalLevelMsl!.toFixed(2)} m above sea level; it is reading ${g.levelMsl.toFixed(2)} m, ${relation} (observed ${g.observedAt}).`,
     );
+  } else if (historicalThreshold) {
+    parts.push(`${historicalThreshold.code ?? historicalThreshold.nameTh} publishes an official critical level of ${historicalThreshold.criticalLevelMsl!.toFixed(2)} m above sea level, but its latest available observation (${historicalThreshold.observedAt}) is not current; present conditions at that station are unverified.`);
   } else {
-    parts.push("No station in this response publishes an official critical level.");
+    parts.push("No current station in this response publishes an official critical level.");
   }
 
   if (tightest) {
