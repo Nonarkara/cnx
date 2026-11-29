@@ -11,27 +11,43 @@ export default function CnxOfficeScreen({ tiles, onClose }: { tiles: BriefTile[]
   const ref = useModalDialog(true, onClose);
   const lock = useRef<WakeLockSentinel | null>(null);
   const enabled = useRef(false);
+  const requesting = useRef(false);
+  const mounted = useRef(false);
+  const [lockPending, setLockPending] = useState(false);
   const [awake, setAwake] = useState(false);
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
+    mounted.current = true;
     const timer = setInterval(() => setClock(new Date()), 60_000);
     async function visible() {
-      if (enabled.current && document.visibilityState === "visible") {
-        try { lock.current = await navigator.wakeLock.request("screen"); setAwake(!lock.current.released); }
-        catch { setAwake(false); }
+      if (enabled.current && document.visibilityState === "visible" && !requesting.current && (!lock.current || lock.current.released)) {
+        requesting.current = true; setLockPending(true);
+        try {
+          const granted = await navigator.wakeLock.request("screen");
+          if (!enabled.current) { await granted.release(); return; }
+          lock.current = granted;
+          granted.addEventListener("release", () => { if (mounted.current) setAwake(false); }, { once: true });
+          setAwake(!granted.released);
+        } catch { if (mounted.current) setAwake(false); }
+        finally { requesting.current = false; if (mounted.current) setLockPending(false); }
       }
     }
     document.addEventListener("visibilitychange", visible);
-    return () => { clearInterval(timer); enabled.current = false; document.removeEventListener("visibilitychange", visible); void lock.current?.release(); };
+    return () => { clearInterval(timer); enabled.current = false; mounted.current = false; document.removeEventListener("visibilitychange", visible); void lock.current?.release().catch(() => {}); };
   }, []);
   async function toggleAwake() {
-    enabled.current = !enabled.current;
-    if (!enabled.current) { await lock.current?.release(); lock.current = null; setAwake(false); return; }
+    if (requesting.current) return;
+    enabled.current = !awake;
+    if (!enabled.current) { try { await lock.current?.release(); } catch { /* The browser may have released it already. */ } lock.current = null; setAwake(false); return; }
+    requesting.current = true; setLockPending(true);
     try {
-      lock.current = await navigator.wakeLock.request("screen");
-      lock.current.addEventListener("release", () => setAwake(false), { once: true });
-      setAwake(!lock.current.released);
-    } catch { enabled.current = false; setAwake(false); }
+      const granted = await navigator.wakeLock.request("screen");
+      if (!enabled.current) { await granted.release(); return; }
+      lock.current = granted;
+      granted.addEventListener("release", () => { if (mounted.current) setAwake(false); }, { once: true });
+      setAwake(!granted.released);
+    } catch { enabled.current = false; if (mounted.current) setAwake(false); }
+    finally { requesting.current = false; if (mounted.current) setLockPending(false); }
   }
   return <div ref={ref} role="dialog" aria-modal="true" aria-label={t("จอเฝ้าระวังประจำสำนักงาน", "Office watch screen")}
     className="fixed inset-0 z-[210] overflow-y-auto bg-[var(--bg)] p-3 text-[var(--ink)] sm:p-4">
@@ -39,7 +55,7 @@ export default function CnxOfficeScreen({ tiles, onClose }: { tiles: BriefTile[]
       <h2 className="text-xl font-semibold">{t("เชียงใหม่ · จอเฝ้าระวัง", "Chiang Mai · Office watch")}</h2>
       <time className="text-sm tabular-nums">{clock.toLocaleString("en-GB", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })} ICT</time>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={toggleAwake} aria-pressed={awake} className="min-h-11 border border-[var(--line)] px-2 text-sm">{awake ? t("เปิดจอค้างไว้แล้ว", "Screen stays awake") : t("เปิดจอค้างไว้", "Keep screen awake")}</button>
+        <button type="button" onClick={toggleAwake} disabled={lockPending} aria-pressed={awake} className="min-h-11 border border-[var(--line)] px-2 text-sm">{awake ? t("เปิดจอค้างไว้แล้ว", "Screen stays awake") : t("เปิดจอค้างไว้", "Keep screen awake")}</button>
         <button type="button" onClick={onClose} className="min-h-11 border border-[var(--line)] px-2 text-sm">{t("กลับสรุปสถานการณ์", "Back to brief")}</button>
       </div>
     </header>

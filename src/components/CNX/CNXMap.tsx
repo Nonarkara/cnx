@@ -469,6 +469,7 @@ function buildGridRing(centre: [number, number], radiusKm: number): [number, num
 }
 
 interface MapProps {
+  paused?: boolean;
   instructionRequest?: number;
   onInstructionStarted?: () => void;
   flights: FlightState[];
@@ -587,6 +588,7 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 export default function CNXMap({
+  paused = false,
   instructionRequest = 0,
   onInstructionStarted,
   flights,
@@ -1923,7 +1925,7 @@ export default function CNXMap({
         </Map>
       </DeckGL>
 
-      <CNXForecastLayer map={mlMapRef.current} mapReady={mapReady} styleKey={basemap} forecast={forecast} tone={basemap === "satellite" ? "light" : "dark"} />
+      <CNXForecastLayer paused={paused} map={mlMapRef.current} mapReady={mapReady} styleKey={basemap} forecast={forecast} tone={basemap === "satellite" ? "light" : "dark"} />
 
       {/* Native disclosure keeps controls available without obscuring the operational map.
           It is an exclusive overlay: opening it closes the verdict band's

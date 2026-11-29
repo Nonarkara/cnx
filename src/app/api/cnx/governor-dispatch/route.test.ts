@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 const { dispatch, limit, context } = vi.hoisted(() => ({ dispatch: vi.fn(), limit: vi.fn(), context: vi.fn() }));
 vi.mock("../../../../lib/cnx/governor-dispatch", () => ({ dispatchGovernor: dispatch }));
 vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: context }));
-import { POST } from "./route";
+import { GET, POST } from "./route";
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
-it("loads server secrets and requires the dedicated global attempt limiter", async () => {
+it("loads server secrets and requires the dedicated traffic limiter", async () => {
   vi.stubEnv("CNX_GOVERNOR_PIN", "test-secret"); vi.stubEnv("CNX_DISPATCH_BRIDGE_URL", "https://cdp.nonarkara.org/api/v2/cnx/governor-dispatch"); vi.stubEnv("CNX_DISPATCH_BRIDGE_KEY", "test-key");
   context.mockResolvedValue({ env: { CNX_RL_DISPATCH: { limit } } }); limit.mockResolvedValue({ success: false });
   dispatch.mockImplementation(async (_request, deps) => {
@@ -14,6 +14,21 @@ it("loads server secrets and requires the dedicated global attempt limiter", asy
   });
   expect((await POST(new Request("https://cnx.nonarkara.org"))).status).toBe(429);
   expect(limit).toHaveBeenCalledWith({ key: "cnx-governor-dispatch:all-attempts" });
+});
+
+it("exposes only unavailable capability when configuration is missing", async () => {
+  vi.stubEnv("CNX_GOVERNOR_PIN", ""); context.mockResolvedValue({ env: {} });
+  const response = await GET();
+  expect(await response.json()).toEqual({ available: false });
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(limit).not.toHaveBeenCalled(); expect(dispatch).not.toHaveBeenCalled();
+});
+it("never includes server secrets in a configured capability response", async () => {
+  vi.stubEnv("CNX_GOVERNOR_PIN", "2468"); vi.stubEnv("CNX_DISPATCH_BRIDGE_KEY", "test-only-key");
+  vi.stubEnv("CNX_DISPATCH_BRIDGE_URL", "https://cdp.nonarkara.org/api/v2/cnx/governor-dispatch");
+  context.mockResolvedValue({ env: { CNX_GOVERNOR_GATE: { getByName: vi.fn() }, CNX_RL_DISPATCH: { limit } } });
+  expect(await (await GET()).json()).toEqual({ available: true });
+  expect(limit).not.toHaveBeenCalled(); expect(dispatch).not.toHaveBeenCalled();
 });
 it("does not silently skip a missing limiter", async () => {
   context.mockResolvedValue({ env: {} });

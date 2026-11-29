@@ -618,6 +618,7 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
           className="relative h-[55dvh] min-h-[340px] min-w-0 flex-none overflow-hidden border-r-0 sm:h-[60dvh] w-full lg:w-auto xl:h-auto xl:min-h-0 lg:flex-1"
         >
           <CNXMap
+            paused={isBriefOpen}
             instructionRequest={instructionRequest}
             onInstructionStarted={() => setInstructionRequest(0)}
             flights={flightStates}

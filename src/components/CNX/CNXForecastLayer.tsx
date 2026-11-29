@@ -41,6 +41,7 @@ import { useLang } from "../../hooks/useLang";
 export type ForecastOverlay = "none" | "rain" | "pm25";
 
 interface Props {
+  paused?: boolean;
   map: MaplibreMap | null;
   mapReady: boolean;
   /** Changes when the base map style is replaced (sources are wiped). */
@@ -131,7 +132,7 @@ function drawWindArrow(
   ctx.restore();
 }
 
-export default function CNXForecastLayer({ map, mapReady, styleKey, forecast, tone }: Props) {
+export default function CNXForecastLayer({ map, mapReady, styleKey, forecast, tone, paused = false }: Props) {
   const { lang, t: tr } = useLang();
   const field = forecast?.field ?? null;
   const [windOn, setWindOn] = useState(true);
@@ -163,7 +164,7 @@ export default function CNXForecastLayer({ map, mapReady, styleKey, forecast, to
 
   // Play: one model hour per step, stop at the end of the forecast.
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || paused) return;
     const timer = window.setInterval(() => {
       setHour((h) => {
         if (h >= maxHour) {
@@ -174,7 +175,7 @@ export default function CNXForecastLayer({ map, mapReady, styleKey, forecast, to
       });
     }, PLAY_MS);
     return () => window.clearInterval(timer);
-  }, [playing, maxHour]);
+  }, [playing, maxHour, paused]);
 
   const rebuildGrid = useCallback(() => {
     const basis = basisRef.current;
@@ -241,7 +242,7 @@ export default function CNXForecastLayer({ map, mapReady, styleKey, forecast, to
   // ── The particle loop (or still streamlines under reduced motion). ──
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !windOn || !field) {
+    if (!canvas || !windOn || !field || paused) {
       canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
@@ -360,7 +361,7 @@ export default function CNXForecastLayer({ map, mapReady, styleKey, forecast, to
       window.cancelAnimationFrame(raf);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
-  }, [windOn, field, tone, reducedMotion]);
+  }, [windOn, field, tone, reducedMotion, paused]);
 
   // ── Rain / PM2.5 field as a MapLibre image beneath the labels. ──
   useEffect(() => {

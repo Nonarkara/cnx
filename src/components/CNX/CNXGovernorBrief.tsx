@@ -77,6 +77,7 @@ const PM25_BAND_EN: Record<string, string> = {
 
 export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, onPinInstruction, air, dustboy, fires, twin, riverGauges, flights, rain = null, outlook = null, operationalNotes = [] }: Props) {
   const [officeMode, setOfficeMode] = useState(false);
+  const [dispatchAvailable, setDispatchAvailable] = useState<boolean | null>(null);
   const dialogRef = useModalDialog(isOpen && !officeMode, onClose);
   const { lang, t } = useLang();
   const officialWarnings = useOfficialWarnings();
@@ -101,6 +102,10 @@ export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, onPinI
     if (!isOpen) return;
     const controller = new AbortController();
     const opts = { signal: controller.signal };
+    setDispatchAvailable(null);
+    void fetchJsonOrNull<{ available: boolean }>("/api/cnx/governor-dispatch", opts).then(capability => {
+      if (!controller.signal.aborted) setDispatchAvailable(capability?.available === true);
+    });
     void fetchJsonOrNull<ArrivalsResponse>("/api/cnx/arrivals", opts).then((d) => d && setArrivals(d));
     setFloodhub(null);
     setFloodStatus("loading");
@@ -193,7 +198,10 @@ export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, onPinI
           </button>
           <div className="col-span-2 flex flex-wrap items-center gap-2 print:hidden md:col-span-1 md:col-start-2 md:row-start-1">
           <button type="button" onClick={() => setOfficeMode(true)} className="min-h-11 w-fit border border-[var(--line)] px-2 text-[13px] font-semibold">{t("จอสำนักงาน", "Office screen")}</button>
-          {onPinInstruction && <button type="button" onClick={onPinInstruction} className="min-h-11 w-fit border border-[var(--line)] px-2 text-[13px] font-semibold">{t("ปักหมุดส่งคำสั่ง", "Pin an instruction")}</button>}
+          {onPinInstruction && <button type="button" onClick={onPinInstruction} disabled={dispatchAvailable !== true} className="flex min-h-11 w-fit flex-col items-start justify-center border border-[var(--line)] px-2 py-1 text-[13px] font-semibold text-[var(--ink)] disabled:cursor-not-allowed">
+            <span>{t("ปักหมุดส่งคำสั่ง", "Pin an instruction")}</span>
+            {dispatchAvailable !== true && <span className="text-[12px] font-normal text-[var(--dim)]">{dispatchAvailable === null ? t("กำลังตรวจ Telegram…", "Checking Telegram…") : t("Telegram ยังไม่พร้อม", "Telegram unavailable")}</span>}
+          </button>}
           <button type="button" onClick={copy} className="cnx-primary-action flex min-h-11 items-center gap-2 border px-3 text-[13px] font-semibold">
             <Copy className="h-3.5 w-3.5" />{copyState === "copied" ? t("คัดลอกแล้ว", "Copied") : t("คัดลอกส่ง LINE", "Copy Thai text for LINE")}
           </button>

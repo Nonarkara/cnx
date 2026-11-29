@@ -3,6 +3,21 @@ import { dispatchGovernor } from "../../../../lib/cnx/governor-dispatch";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+/** Public capability only: never disclose a code, key, recipient or private receipt. */
+export async function GET(): Promise<Response> {
+  let available = false;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const { env } = await getCloudflareContext({ async: true });
+    const bindings = env as unknown as Record<string, unknown>;
+    available = Boolean(process.env.CNX_GOVERNOR_PIN && process.env.CNX_DISPATCH_BRIDGE_KEY
+      && process.env.CNX_DISPATCH_BRIDGE_URL === "https://cdp.nonarkara.org/api/v2/cnx/governor-dispatch"
+      && typeof (bindings.CNX_GOVERNOR_GATE as { getByName?: unknown } | undefined)?.getByName === "function"
+      && typeof (bindings.CNX_RL_DISPATCH as { limit?: unknown } | undefined)?.limit === "function");
+  } catch { /* An unavailable capability must not invite an operator to enter a code. */ }
+  return Response.json({ available }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
 export async function POST(request: Request): Promise<Response> {
   return dispatchGovernor(request, {
     config: {
