@@ -36,7 +36,7 @@ const stats: ResearchStats = {
 export default function CNXResearchPage() {
   return (
     <main data-surface="cnx-dashboard" className="min-h-[100dvh] bg-[var(--bg)] text-[var(--ink)]">
-      <AboutPageHeader />
+      <AboutPageHeader page="research" />
       <CNXResearch stats={stats} />
     </main>
   );

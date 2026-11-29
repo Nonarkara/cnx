@@ -6,6 +6,7 @@
 // shows live flood/air/fires/social counters in the masthead.
 
 import { useEffect, useRef, useState } from "react";
+import { useDisclosure } from "../../hooks/useDisclosure";
 import { Bell, BookOpen, Database, FileText, FlaskConical, Moon, PhoneCall, Sun, Wind, LayoutDashboard, Map as MapIcon } from "lucide-react";
 import { useDarkMode } from "../../hooks/useDarkMode";
 import { useLang } from "../../hooks/useLang";
@@ -352,6 +353,9 @@ export default function CnxTopBar(props: TopBarProps) {
     return () => window.clearInterval(interval);
   }, [lang]);
 
+  const navigation = useDisclosure("navigation-menu");
+  const notice = useDisclosure("agency-notice");
+  const closeNavigation = () => navigation.close(true);
   const officeNotice: OfficeNotice | undefined = air?.office ?? flood?.office;
   const widebodyCount = flights
     ? [...flights.airborne, ...flights.ground].filter((f) => ["heavy", "wide"].includes(lookupAircraft(f.typecode).size)).length
@@ -385,7 +389,7 @@ export default function CnxTopBar(props: TopBarProps) {
 
         <div className="cnx-header-actions ml-auto flex min-w-0 items-center gap-1">
           {officeNotice && (
-            <details className="sm:relative">
+            <details ref={notice.ref} onToggle={notice.onToggle} className="sm:relative">
               <summary aria-label={t("ประกาศหน่วยงาน", "Agency notice")} className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 border border-[var(--sev-critical)] bg-[var(--bg)] px-3 text-[12px] font-semibold text-[var(--sev-critical)]">
               <Bell className="h-3 w-3" />
               <span className="hidden lg:inline">{t("ประกาศหน่วยงาน", "Agency notice")}</span> ⌄
@@ -418,61 +422,30 @@ export default function CnxTopBar(props: TopBarProps) {
           </button>
           {/* Per-feed freshness against each feed's declared SLO (twin manifest). */}
           <CnxFeedFreshness />
-          <details className="sm:relative">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 border border-[var(--line)] px-3 text-[13px] font-semibold"><span className="sm:hidden">{t("เมนู", "Menu")}</span><span className="hidden sm:inline">{t("เครื่องมือ", "Tools")}</span> <span aria-hidden="true">⌄</span></summary>
-            <div className="absolute inset-x-3 top-full z-50 mt-2 grid max-h-[70dvh] gap-2 overflow-y-auto sm:inset-x-auto sm:right-0 sm:w-64 border border-[var(--ink)] bg-[var(--bg-raised)] p-3"><button type="button" onClick={onOpenBrief} className="min-h-11 border border-[var(--line)] px-3 text-left text-[13px] font-semibold sm:hidden">{t("สรุปสำหรับผู้ว่าฯ", "Governor brief")}</button><button
-            onClick={onOpenData}
-            className="flex min-h-11 items-center gap-1.5 border border-[var(--line)] bg-[var(--bg)] px-3 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.04em] hover:border-[var(--cool)] hover:bg-[var(--cool-dim)] "
-          >
-            <Database className="h-3 w-3" />
-            {t("คลังข้อมูล", "Data library")}
-          </button><button
-            onClick={onOpenHaze}
-            className="flex min-h-11 items-center gap-1.5 border border-[var(--line)] bg-[var(--bg)] px-3 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.04em] hover:border-[var(--cool)] hover:bg-[var(--cool-dim)] "
-          >
-            <Wind className="h-3 w-3" />
-            {t("ตรวจสอบฝุ่นและภาพกล้อง", "Haze and camera check")}
-          </button><button
-            onClick={onOpenStory}
-            className="flex min-h-11 items-center gap-1.5 border border-[var(--line)] bg-[var(--bg)] px-3 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.04em] hover:border-[var(--cool)] hover:bg-[var(--cool-dim)] "
-          >
-            <BookOpen className="h-3 w-3" />
-            {t("เรื่องราวจังหวัด", "Province story")}
-          </button><button
-            onClick={onOpenManual}
-            className="flex min-h-11 items-center gap-1.5 border border-[var(--line)] bg-[var(--bg)] px-3 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.04em] hover:border-[var(--cool)] hover:bg-[var(--cool-dim)] "
-          >
-            <BookOpen className="h-3 w-3" />
-            {t("วิธีใช้งาน", "How to use")}
-          </button><button
-            onClick={onOpenResearch}
-            className="flex min-h-11 items-center gap-1.5 border border-[var(--line)] bg-[var(--bg)] px-3 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.04em] hover:border-[var(--cool)] hover:bg-[var(--cool-dim)] "
-          >
-            <FlaskConical className="h-3 w-3" />
-            {t("แหล่งข้อมูลและข้อจำกัด", "Sources and limits")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setLang(lang === "th" ? "en" : "th")}
-            aria-label={lang === "th" ? "Switch to English" : "เปลี่ยนเป็นภาษาไทย"}
-            title={lang === "th" ? "English" : "ภาษาไทย"}
-            className="flex min-h-11 gap-2 items-center justify-center border border-[var(--line)] bg-[var(--bg)] px-2 text-[13px] font-semibold hover:border-[var(--ink)]"
-          >
-            {lang === "th" ? "English" : "ภาษาไทย"}
-          </button>
-          <button
-            onClick={toggleDark}
-            aria-label={t("สลับโหมดสว่าง/มืด", "Toggle theme")}
-            className="flex min-h-11 gap-2 px-2 items-center justify-center border border-[var(--line)] bg-[var(--bg)] hover:border-[var(--ink)] "
-          >
-            {isDark ? <Sun className="h-3 w-3" /> : <Moon className="h-3 w-3" />}
-            {t("สลับโหมดสว่าง/มืด", "Toggle theme")}
-          </button>
-          <a href="/cnx/research" className="flex min-h-11 items-center border border-[var(--line)] px-3 text-[13px] font-semibold">{t("งานวิจัย", "Research")}</a>
-          <a href="/cnx/about#web-app" className="flex min-h-11 items-center border border-[var(--line)] px-3 text-[13px] font-semibold">{t("เว็บแอป Android และ iPhone", "Web app · Android & iPhone")}</a>
+          <details ref={navigation.ref} onToggle={navigation.onToggle} className="sm:relative">
+            <summary aria-label={t("เมนูหลัก", "Main menu")} className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 border border-[var(--line)] px-2 text-[13px] font-semibold">{t("เมนู", "Menu")} <span aria-hidden="true">⌄</span></summary>
+            <div className="absolute inset-x-2 top-full z-50 mt-1 max-h-[calc(100dvh-5rem)] overflow-y-auto border border-[var(--ink)] bg-[var(--bg-raised)] px-2 py-1 text-[13px] sm:inset-x-auto sm:right-0 sm:w-[19rem]" onClick={event => { if (event.target instanceof Element && event.target.closest("button,a")) closeNavigation(); }}>
+              <section aria-label={t("ใช้งาน", "Operations")} className="border-b border-[var(--line)] pb-1">
+                <h2 className="px-2 pt-1 text-[11px] font-semibold text-[var(--dim)]">{t("ใช้งาน", "Operations")}</h2>
+                <button type="button" onClick={onOpenBrief} className="flex min-h-11 items-center gap-2 px-2 text-left font-semibold sm:hidden"><FileText aria-hidden="true" className="h-4 w-4" />{t("สรุปสำหรับผู้ว่าฯ", "Governor brief")}</button>
+                <button type="button" onClick={onOpenHaze} className="flex min-h-11 items-center gap-2 px-2 text-left font-semibold"><Wind aria-hidden="true" className="h-4 w-4" />{t("ตรวจฝุ่นและกล้อง", "Haze and camera check")}</button>
+                <button type="button" onClick={onOpenData} className="flex min-h-11 items-center gap-2 px-2 text-left font-semibold"><Database aria-hidden="true" className="h-4 w-4" />{t("คลังข้อมูล", "Data library")}</button>
+              </section>
+              <section aria-label={t("คู่มือและข้อมูลอ้างอิง", "Help and reference")} className="border-b border-[var(--line)] py-1">
+                <h2 className="px-2 text-[11px] font-semibold text-[var(--dim)]">{t("คู่มือและข้อมูลอ้างอิง", "Help and reference")}</h2>
+                <button type="button" onClick={onOpenManual} className="flex min-h-11 items-center gap-2 px-2 text-left"><BookOpen aria-hidden="true" className="h-4 w-4" />{t("วิธีใช้งาน", "How to use")}</button>
+                <button type="button" onClick={onOpenResearch} className="flex min-h-11 items-center gap-2 px-2 text-left"><FlaskConical aria-hidden="true" className="h-4 w-4" />{t("แหล่งข้อมูลและข้อจำกัด", "Sources and limits")}</button>
+                <button type="button" onClick={onOpenStory} className="flex min-h-11 items-center px-2 text-left">{t("เรื่องราวจังหวัด", "Province story")}</button>
+                <a href="/cnx/research" className="flex min-h-11 items-center px-2">{t("งานวิจัย", "Research")}</a>
+                <a href="/cnx/about#web-app" className="flex min-h-11 items-center px-2">{t("เว็บแอป Android และ iPhone", "Web app · Android & iPhone")}</a>
+              </section>
+              <section aria-label={t("การแสดงผล", "Display settings")} className="flex flex-wrap items-center gap-x-3 border-b border-[var(--line)] py-1">
+                <button type="button" onClick={() => setLang(lang === "th" ? "en" : "th")} aria-label={lang === "th" ? "Switch to English" : "เปลี่ยนเป็นภาษาไทย"} className="flex min-h-11 items-center px-2 font-semibold">{lang === "th" ? "English" : "ภาษาไทย"}</button>
+                <button type="button" onClick={toggleDark} aria-label={t("สลับโหมดสว่าง/มืด", "Toggle theme")} className="flex min-h-11 items-center gap-2 px-2">{isDark ? <Sun aria-hidden="true" className="h-4 w-4" /> : <Moon aria-hidden="true" className="h-4 w-4" />}{isDark ? t("โหมดสว่าง", "Light theme") : t("โหมดมืด", "Dark theme")}</button>
+              </section>
       {!compact && <details className="border-t border-[var(--line)]">
-        <summary className="min-h-11 cursor-pointer border border-[var(--line)] px-3 py-3 text-[12px] font-semibold">{t("สถานะแหล่งข้อมูล", "Feed status")}</summary>
-        <div className="min-w-0 max-w-full border border-[var(--line)] p-3">{twin && <VerdictChip twin={twin} />}      <div className="-mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <summary className="flex min-h-11 cursor-pointer items-center px-2 text-[12px] font-semibold">{t("สถานะแหล่งข้อมูล", "Feed status")}</summary>
+        <div className="min-w-0 max-w-full border border-[var(--line)] p-3">{twin && <VerdictChip twin={twin} />}      <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
         <Pill label="PM2.5" value={air?.provinceAvgPm25 != null ? `${air.provinceAvgPm25}` : "—"} level={air?.provinceAvgAqiLevel} />
         {/* Drill only (?scenario=): the flood payload carries no figures otherwise. Never coloured — it is not a measurement. */}
         {flood?.provenance === "scenario" && (
