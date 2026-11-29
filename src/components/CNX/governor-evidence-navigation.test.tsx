@@ -32,7 +32,7 @@ it("closes the brief before handing off each metric ID", async () => {
 it.each([false, true])("hands off all four brief topics to the real operations shell, desktop=%s", async desktop => {
   vi.spyOn(window, "matchMedia").mockImplementation(query => ({ matches: query.includes("1280") ? desktop : query.includes("1024") ? desktop : false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: () => true }));
   await act(async () => root.render(<CnxApp />));
-  for (const [tileName, selected] of [["Air quality", "Air"], ["Wildfire / hotspots", "Fire"], ["Water", desktop ? "Water" : "Water & rain"], ["Aviation · historical", "Aviation"]]) {
+  for (const [tileName, selected] of [["Air quality", "air"], ["Wildfire / hotspots", "fire"], ["Water", desktop ? "water" : "flood"], ["Aviation · historical", "visitors"]]) {
     await act(async () => [...container.querySelectorAll("button")].find(button => button.textContent === "Open governor brief")!.click());
     const dialog = container.querySelector('[role="dialog"][aria-label="Governor brief"]')!;
     expect(dialog).not.toBeNull();
@@ -41,7 +41,8 @@ it.each([false, true])("hands off all four brief topics to the real operations s
     await act(async () => action.click());
     expect(container.querySelector('[role="dialog"][aria-label="Governor brief"]')).toBeNull();
     const selector = container.querySelector<HTMLSelectElement>(`select[aria-label="${desktop ? "Operations desk topic" : "Choose evidence panel"}"]`)!;
-    expect(selector.selectedOptions[0]?.textContent?.trim()).toContain(selected);
+    expect(selector.value).toBe(selected);
+    expect(selector.options[selector.selectedIndex]?.value).toBe(selected);
     expect(document.activeElement?.id).toBe(desktop ? "operation-evidence" : "hazard-panels");
   }
 });
