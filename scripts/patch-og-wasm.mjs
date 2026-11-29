@@ -4,8 +4,8 @@
 // 1. opennextjs/cloudflare hard-imports `./cloudflare/images.js` even
 //    when IMAGES binding is unset — we strip that import and any
 //    handleImageRequest / handleCdnCgiImageRequest call sites, then
-//    patch the if (/cdn-cgi/image/) and if (/_next/image) branches
-//    to fall back to a direct fetch of the upstream origin.
+//    retain the vendor revalidation guard. This app does not configure
+//    image optimization: those endpoints return 404, never fetch themselves.
 //
 // 2. unenv 1.10 sometimes ships `node/tty.mjs` that imports
 //    `./internal/tty/write-stream.mjs` — without the file. We
@@ -43,20 +43,39 @@ if (await exists(workerPath)) {
     touched = true;
   }
 
-  // Replace the cdn-cgi/image handler to fall back to fetch.
-  const cdnCallRe = /(\s+)return handleCdnCgiImageRequest\(url, env\);/;
-  if (cdnCallRe.test(src)) {
-    src = src.replace(cdnCallRe, "$1return fetch(`${url}`, { headers: undefined });");
-    console.log("[patch] replaced handleCdnCgiImageRequest with direct fetch");
+  // OpenNext 1.20.19 routes every request through this pure predicate.
+  // Keep its security guard when removing the unsupported images runtime:
+  // revalidation requests must not become arbitrary image fetches.
+  if (/\bisCdnCgiImageRequest\(/.test(src) && !/function isCdnCgiImageRequest\(/.test(src)) {
+    src = `// Mirrors OpenNext 1.20.19 images.ts; retain the revalidation guard.
+function isCdnCgiImageRequest(url, headers) {
+  return url.pathname.startsWith("/cdn-cgi/image/") && !headers.has("x-prerender-revalidate");
+}
+` + src;
     touched = true;
   }
 
-  // Replace the /_next/image handler to fall back to fetch.
+  // Image optimization is not configured. Never fetch this same URL again.
+  const cdnCallRe = /(\s+)return handleCdnCgiImageRequest\(url, env\);/;
+  if (cdnCallRe.test(src)) {
+    src = src.replace(cdnCallRe, '$1return new Response("Image optimization is not configured", { status: 404 });');
+    console.log("[patch] disabled unsupported handleCdnCgiImageRequest");
+    touched = true;
+  }
+
+  // The Next image fallback is also unsupported, rather than a recursive fetch.
   const imgCallRe = /(\s+)return await handleImageRequest\(url, request\.headers, env\);/;
   if (imgCallRe.test(src)) {
-    src = src.replace(imgCallRe, "$1return fetch(url.toString(), { headers: request.headers, redirect: \"follow\" });");
-    console.log("[patch] replaced handleImageRequest with direct fetch");
+    src = src.replace(imgCallRe, '$1return new Response("Image optimization is not configured", { status: 404 });');
+    console.log("[patch] disabled unsupported handleImageRequest");
     touched = true;
+  }
+
+  // Fail the build on an adapter layout change instead of shipping another
+  // unresolved runtime reference or accidentally enabling an image proxy.
+  if (/from ["']\.\/cloudflare\/images\.js["']/.test(src) ||
+      /\b(?:handleCdnCgiImageRequest|handleImageRequest)\s*\(/.test(src)) {
+    throw new Error("Unsupported OpenNext image routing layout; review patch-og-wasm.mjs");
   }
 
   if (touched) await writeFile(workerPath, src, "utf8");
