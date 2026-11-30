@@ -12,20 +12,27 @@
 
 import type { SocialItem, SocialListeningResponse, FeedOutcome } from "../../types/cnx";
 import { GDELT_URL, GOOGLE_NEWS_EN, GOOGLE_NEWS_TH, MAX_FEED_BYTES, MAX_GDELT_BYTES, MULTILINGUAL_FEEDS, RELAYED_FEEDS, SOCIAL_RSS_KV_KEY } from "./social-feeds";
-import { isIsoDate, isObj, readRelayJson } from "./relay-kv";
+import { isIsoDate, isObj, MAX_RELAY_BODY_BYTES, readRelayJson } from "./relay-kv";
 
 /** What scripts/social-relay.mjs pushes: raw RSS bodies keyed by feed URL. */
 export interface SocialRssPayload {
   generatedAt: string;
   feeds: Record<string, string>;
+  /** Original batch time for carried copies; omitted entries use generatedAt. */
+  feedGeneratedAt?: Record<string, string>;
   /** Raw GDELT ArtList JSON text, when the relay got one. */
   gdelt?: string;
+  gdeltGeneratedAt?: string;
 }
 
 /** Only the known feeds, each a bounded RSS document. */
 export function isSocialRssPayload(v: unknown): v is SocialRssPayload {
   if (!isObj(v) || !isIsoDate(v.generatedAt) || !isObj(v.feeds)) return false;
   const entries = Object.entries(v.feeds);
+  const noLaterThanBatch = (at: unknown) => isIsoDate(at) && Date.parse(at) <= Date.parse(v.generatedAt as string);
+  if (v.feedGeneratedAt !== undefined && (!isObj(v.feedGeneratedAt) ||
+      !Object.entries(v.feedGeneratedAt).every(([url, at]) => Object.hasOwn(v.feeds as object, url) && noLaterThanBatch(at)))) return false;
+  if (v.gdeltGeneratedAt !== undefined && (v.gdelt === undefined || !noLaterThanBatch(v.gdeltGeneratedAt))) return false;
   if (v.gdelt !== undefined && (typeof v.gdelt !== "string" || v.gdelt.length > MAX_GDELT_BYTES)) return false;
   return (
     entries.length > 0 &&
@@ -39,10 +46,65 @@ export function isSocialRssPayload(v: unknown): v is SocialRssPayload {
  * How old the relay's copy may be. The relay refreshes every 10 min; on top
  * of this age the response can sit in the in-process cache (TTL_MS, 3 min)
  * and at the edge (s-maxage 120 + stale-while-revalidate 180 = 5 min), so
- * 20 + 3 + 5 budgets the relay copy's collection age below 30 min.
- * Headline publication times are separate and can be older.
+ * The source-stamp limit is 20 min, plus up to 3 + 5 min output caching.
+ * The shared relay clock-skew allowance is separate. Headline publication
+ * times are separate too and can be older.
  */
 const RELAY_MAX_AGE_MS = 20 * 60_000;
+
+function sourceCopyCurrent(at: string, now = Date.now()): boolean {
+  const age = now - Date.parse(at);
+  return Number.isFinite(age) && age >= -5 * 60_000 && age <= RELAY_MAX_AGE_MS;
+}
+
+/** Keep independently fresh sources across partial pushes, never rejuvenating
+ * a carried copy. No extra upstream requests or KV writes are introduced. */
+export function mergeSocialRss(incoming: SocialRssPayload, previous: SocialRssPayload | null, now = Date.now()): SocialRssPayload {
+  const feeds: Record<string, string> = {};
+  const feedGeneratedAt: Record<string, string> = {};
+  const out: SocialRssPayload = { generatedAt: incoming.generatedAt, feeds };
+  const candidates = (url?: string) => [incoming, previous].flatMap(payload => {
+    if (!payload) return [];
+    const text = url ? payload.feeds[url] : payload.gdelt;
+    const at = url ? payload.feedGeneratedAt?.[url] ?? payload.generatedAt : payload.gdeltGeneratedAt ?? payload.generatedAt;
+    return text && sourceCopyCurrent(at, now) ? [{ text, at }] : [];
+  }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  // Fresh incoming sources have first claim on the existing 1 MB budget.
+  for (const url of RELAYED_FEEDS.filter(url => Object.hasOwn(incoming.feeds, url))) {
+    const copy = candidates(url)[0];
+    if (copy) {
+      feeds[url] = copy.text;
+      if (Date.parse(copy.at) !== Date.parse(incoming.generatedAt)) {
+        feedGeneratedAt[url] = copy.at; out.feedGeneratedAt = feedGeneratedAt;
+      }
+    }
+  }
+  const gdelt = candidates()[0];
+  if (incoming.gdelt && gdelt) {
+    out.gdelt = gdelt.text;
+    if (Date.parse(gdelt.at) !== Date.parse(incoming.generatedAt)) out.gdeltGeneratedAt = gdelt.at;
+  }
+  for (const url of RELAYED_FEEDS.filter(url => !Object.hasOwn(incoming.feeds, url))) {
+    const copy = candidates(url)[0];
+    if (!copy) continue;
+    feeds[url] = copy.text;
+    if (Date.parse(copy.at) !== Date.parse(incoming.generatedAt)) {
+      feedGeneratedAt[url] = copy.at; out.feedGeneratedAt = feedGeneratedAt;
+    }
+    if (new TextEncoder().encode(JSON.stringify(out)).byteLength > MAX_RELAY_BODY_BYTES) {
+      delete feeds[url]; delete feedGeneratedAt[url];
+      if (!Object.keys(feedGeneratedAt).length) delete out.feedGeneratedAt;
+    }
+  }
+  if (!incoming.gdelt && gdelt) {
+    out.gdelt = gdelt.text;
+    if (Date.parse(gdelt.at) !== Date.parse(incoming.generatedAt)) out.gdeltGeneratedAt = gdelt.at;
+    if (new TextEncoder().encode(JSON.stringify(out)).byteLength > MAX_RELAY_BODY_BYTES) {
+      delete out.gdelt; delete out.gdeltGeneratedAt;
+    }
+  }
+  return out;
+}
 
 
 interface ParsedRss {
@@ -105,7 +167,7 @@ export function parseGdelt(text: string): { articles: GdeltArticle[]; outcome: F
 /** The relay's copy first (GDELT rate-limits and times out from Workers),
  *  then a direct request. */
 async function fetchGdelt(relayed: SocialRssPayload | null = null): Promise<{ articles: GdeltArticle[]; outcome: FeedOutcome }> {
-  if (relayed?.gdelt) {
+  if (relayed?.gdelt && sourceCopyCurrent(relayed.gdeltGeneratedAt ?? relayed.generatedAt)) {
     const fromRelay = parseGdelt(relayed.gdelt);
     if (fromRelay.outcome.state === "ok") return fromRelay;
   }
@@ -298,7 +360,7 @@ async function fetchRssFeed(
   relayed: SocialRssPayload | null = null,
 ): Promise<{ text: string | null; outcome: FeedOutcome }> {
   const copy = relayed?.feeds[url];
-  if (copy) return { text: copy, outcome: { state: "ok", itemCount: (copy.match(/<item>/g) ?? []).length } };
+  if (copy && relayed && sourceCopyCurrent(relayed.feedGeneratedAt?.[url] ?? relayed.generatedAt)) return { text: copy, outcome: { state: "ok", itemCount: (copy.match(/<item>/g) ?? []).length } };
   try {
     const res = await fetch(url, {
       headers: { Accept: "application/rss+xml", "User-Agent": "cnx-dashboard/1.0" },
