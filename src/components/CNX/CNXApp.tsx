@@ -75,7 +75,7 @@ function CameraAccess({ feed, className = "", floating = false }: { feed: CctvFe
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   return <details className={`${floating ? "static" : "relative"} ${className}`} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-1.5 text-[12px] text-[var(--dim)]">
+    <summary className={`flex ${floating ? "cnx-compact-control" : "min-h-11"} w-fit cursor-pointer items-center gap-1.5 text-[12px] text-[var(--dim)]`}>
       <span className="font-semibold text-[var(--ink)]">CCTV</span>
       <span>{feed ? `${feed.reachableCount}/${feed.totalCount}` : "—"}</span><span aria-hidden="true">⌄</span>
       <span className="sr-only">{t("แหล่งภาพตอบสนอง · เปิดภาพและเวลาถ่าย", "image sources responding · open images and capture times")}</span>
@@ -630,7 +630,7 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
           id="cnx-operational-map"
           tabIndex={-1}
           aria-label={t("แผนที่ปฏิบัติการ", "Operational map")}
-          className="relative h-[55dvh] min-h-[340px] min-w-0 flex-none overflow-hidden border-r-0 sm:h-[60dvh] w-full lg:w-auto xl:h-auto xl:min-h-0 lg:flex-1"
+          className="relative h-[60dvh] min-h-[340px] min-w-0 flex-none overflow-hidden border-r-0 sm:h-[60dvh] w-full lg:w-auto xl:h-auto xl:min-h-0 lg:flex-1"
         >
           <CNXMap
             flights={flightStates}
