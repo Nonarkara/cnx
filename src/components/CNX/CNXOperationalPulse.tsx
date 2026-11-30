@@ -40,7 +40,7 @@ export default function CnxOperationalPulse({ onOpenMetric, children, ...input }
   }, []);
   const { lang, t } = useLang();
   const brief = buildExecutiveBrief({ ...input, now });
-  return <section lang={lang} aria-label={t("สภาพที่วัดได้ในพื้นที่", "Measured operational conditions")} className="relative z-40 grid shrink-0 grid-cols-2 border-b border-[var(--line)] bg-[var(--bg-raised)] md:grid-cols-4 md:px-3 lg:flex lg:flex-wrap lg:items-center lg:gap-x-3">
+  return <section lang={lang} aria-label={t("สภาพที่วัดได้ในพื้นที่", "Measured operational conditions")} className="relative z-40 grid shrink-0 grid-cols-2 border-b border-[var(--line)] bg-[var(--bg-raised)] md:grid-cols-4 md:px-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-3">
     {brief.metrics.map((metric) => {
       const Icon = icons[metric.id];
       const concern = ["watch", "alert", "critical"].includes(metric.level);
@@ -63,7 +63,7 @@ export default function CnxOperationalPulse({ onOpenMetric, children, ...input }
         ? [parts[0], ...parts.slice(1).filter(part => part.includes("P.1"))].join(" · ") : context;
       const showState = metric.state !== "current" || metric.level !== "good";
       const description = `${t(metric.titleTh, metric.titleEn)} ${metric.value} ${unit} · ${state}. ${summary} · ${metric.source}${at ? ` · ${at}` : ""}`;
-      return <button key={metric.id} type="button" data-pulse-metric={metric.id} aria-label={description} onClick={() => onOpenMetric(metric.id)} title={description} className="flex min-h-11 min-w-0 flex-col items-start justify-center px-3 py-1 text-left transition-colors hover:bg-[var(--bg-surface)] lg:flex-row lg:flex-wrap lg:items-baseline lg:justify-start lg:gap-x-1.5 md:px-0 md:max-lg:pr-3">
+      return <button key={metric.id} type="button" data-pulse-metric={metric.id} aria-label={description} onClick={() => onOpenMetric(metric.id)} title={description} className="flex min-h-11 min-w-0 flex-col items-start justify-center px-3 py-1 text-left transition-colors hover:bg-[var(--bg-surface)] xl:flex-row xl:flex-wrap xl:items-baseline xl:justify-start xl:gap-x-1.5 md:px-0 md:max-xl:pr-3">
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
           <Icon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 self-center ${concern ? LEVEL_TEXT[metric.level] : "text-[var(--cool)]"}`} />
           <span className="text-[12px] text-[var(--dim)]">{label}</span>
