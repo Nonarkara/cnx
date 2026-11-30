@@ -5,7 +5,7 @@
 
 import { NextResponse } from "next/server";
 
-const MAX_BODY_BYTES = 1_048_576;
+export const MAX_RELAY_BODY_BYTES = 1_048_576;
 const MAX_CLOCK_SKEW_MS = 5 * 60_000;
 
 /**
@@ -39,7 +39,7 @@ export async function cnxKv() {
 export async function readBoundedJson(request: Request): Promise<{ body: unknown } | { response: Response }> {
   const tooLarge = () => ({ response: NextResponse.json({ error: "payload exceeds 1 MB" }, { status: 413 }) });
   const contentLength = request.headers.get("content-length");
-  if (contentLength && Number(contentLength) > MAX_BODY_BYTES) return tooLarge();
+  if (contentLength && Number(contentLength) > MAX_RELAY_BODY_BYTES) return tooLarge();
   const reader = request.body?.getReader();
   if (!reader) return { response: NextResponse.json({ error: "invalid JSON" }, { status: 400 }) };
   const chunks: Uint8Array[] = [];
@@ -49,7 +49,7 @@ export async function readBoundedJson(request: Request): Promise<{ body: unknown
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY_BYTES) {
+      if (size > MAX_RELAY_BODY_BYTES) {
         await reader.cancel().catch(() => {});
         return tooLarge();
       }
@@ -103,7 +103,7 @@ function safeParse(raw: string | null | undefined): unknown {
  * replayed push through in a narrow race. That bounds the harm rather than
  * eliminating it; a complete fix needs a Durable Object or signed nonces.
  */
-export async function ingestRelayJson<T>(request: Request, key: string, isValid: Guard<T>, ttlSeconds: number): Promise<Response> {
+export async function ingestRelayJson<T>(request: Request, key: string, isValid: Guard<T>, ttlSeconds: number, mergeWithPrevious?: (incoming: T, previous: T | null) => T): Promise<Response> {
   const secret = process.env.CNX_FLIGHTS_RELAY_SECRET;
   if (!secret) return NextResponse.json({ error: "relay ingest not configured" }, { status: 503 });
   if (!relaySecretMatches(request.headers.get("x-relay-secret"), secret)) {
@@ -121,8 +121,11 @@ export async function ingestRelayJson<T>(request: Request, key: string, isValid:
   const store = await cnxKv();
   if (!store) return NextResponse.json({ error: "CNX_FLIGHTS_KV binding missing" }, { status: 500 });
 
+  let heldBody: unknown = null;
   if (incomingAt !== null) {
-    const heldAt = generatedAtOf(safeParse(await store.get(key)));
+    heldBody = safeParse(await store.get(key));
+    const heldAt = generatedAtOf(heldBody);
+    if (heldAt !== null && heldAt > latestAllowedAt) heldBody = null;
     // An old writer may have stored a future stamp that readers reject.
     // Let a valid push repair that unusable copy rather than waiting for TTL.
     if (heldAt !== null && heldAt <= latestAllowedAt && incomingAt <= heldAt) {
@@ -137,7 +140,18 @@ export async function ingestRelayJson<T>(request: Request, key: string, isValid:
     }
   }
 
-  await store.put(key, JSON.stringify(body), { expirationTtl: ttlSeconds });
+  // A source-specific partial-batch merge runs only after authentication,
+  // clock and replay checks. It cannot move the incoming batch clock or
+  // bypass the original schema/size boundary.
+  const next = mergeWithPrevious ? mergeWithPrevious(body, isValid(heldBody) ? heldBody : null) : body;
+  if (mergeWithPrevious && (!isValid(next) || generatedAtOf(next) !== incomingAt)) {
+    return NextResponse.json({ error: "merged payload failed validation" }, { status: 422 });
+  }
+  const serialized = JSON.stringify(next);
+  if (new TextEncoder().encode(serialized).byteLength > MAX_RELAY_BODY_BYTES) {
+    return NextResponse.json({ error: "merged payload exceeds 1 MB" }, { status: 413 });
+  }
+  await store.put(key, serialized, { expirationTtl: ttlSeconds });
   return NextResponse.json({ ok: true });
 }
 
