@@ -91,13 +91,11 @@ function AirRow({ items, onShowOnMap }: { items: AirOutlook[]; onShowOnMap: Prop
     <li className="border-t border-[var(--line)] py-2.5 first:border-t-0">
       <div className="flex items-start gap-2">
         <Chip level={a.level} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-semibold">{t(`อ.${namesTh} · PM2.5 สูงสุด ${a.peak} µg/m³`, `${namesEn} · PM2.5 peak ${a.peak} µg/m³`)}</p>
-          <p className="text-[12px] text-[var(--dim)]">{t(`ช่วง ${outlookTime(a.peakAt)} · แบบจำลอง CAMS`, `Around ${outlookTimeEn(a.peakAt)} · CAMS model`)}</p>
-          <p className="mt-1 text-[13px] leading-snug text-[var(--ink)]">▸ {t(airActionTh(a, namesTh), airActionEn(a, namesEn))}</p>
-          <div className="mt-2 flex flex-wrap gap-1">{items.map(item => <MapButton key={item.district.nameTh} onClick={() => onShowOnMap({ ...item.point, amphoeTh: null })} label={t(`แผนที่ · ${item.district.nameTh}`, `Map · ${item.district.nameEn}`)} />)}</div>
-        </div>
+        <p className="min-w-0 flex-1 text-[14px] font-semibold">{t(`อ.${namesTh} · PM2.5 สูงสุด ${a.peak} µg/m³`, `${namesEn} · PM2.5 peak ${a.peak} µg/m³`)}</p>
       </div>
+      <p className="text-[12px] text-[var(--dim)]">{t(`ช่วง ${outlookTime(a.peakAt)} · แบบจำลอง CAMS`, `Around ${outlookTimeEn(a.peakAt)} · CAMS model`)}</p>
+      <p className="mt-1 text-[13px] leading-snug text-[var(--ink)]">▸ {t(airActionTh(a, namesTh), airActionEn(a, namesEn))}</p>
+      <div className="mt-2 flex flex-wrap gap-1">{items.map(item => <MapButton key={item.district.nameTh} onClick={() => onShowOnMap({ ...item.point, amphoeTh: null })} label={t(`แผนที่ · ${item.district.nameTh}`, `Map · ${item.district.nameEn}`)} />)}</div>
     </li>
   );
 }
@@ -144,7 +142,7 @@ export default function CnxOutlookPanel({ outlook, shelters, onShowOnMap }: Prop
             )}
           </div>
           <div>
-            <h3 className="text-[13px] font-bold text-[var(--dim)]">{t("ฝุ่นควัน PM2.5", "Smoke and PM2.5")}</h3>
+            <h3 className="text-[13px] font-bold text-[var(--dim)]">{t("ฝุ่นควัน PM2.5", "Smoke and PM2.5")}{outlook.hasPm25 && outlook.air.length > 0 && t(` · ${outlook.air.length} อำเภอ`, ` · ${outlook.air.length} districts`)}</h3>
             {!outlook.hasPm25 ? (
               <p className="mt-1 text-[13px] text-[var(--dim)]">{t("แบบจำลองฝุ่น CAMS ไม่ตอบ — ไม่มีพยากรณ์ฝุ่นในรอบนี้", "The CAMS smoke model did not answer — no PM2.5 forecast this cycle.")}</p>
             ) : outlook.air.length ? (
