@@ -153,12 +153,12 @@ export function rainActionEn(r: RainOutlook): string {
     : `Tell community leaders in ${r.district.nameEn} to watch for flash floods and landslides around ${when} · ${shelterLine} · Confirm opening, access and available capacity with district staff before directing people there`;
 }
 
-export function airActionEn(a: AirOutlook): string {
-  return `Advise at-risk groups (children, older people, heart and lung patients) in ${a.district.nameEn} to limit outdoor activity around ${outlookTimeEn(a.peakAt)}, and prepare clean-air rooms`;
+export function airActionEn(a: AirOutlook, districtName = a.district.nameEn): string {
+  return `Advise at-risk groups (children, older people, heart and lung patients) in ${districtName} to limit outdoor activity around ${outlookTimeEn(a.peakAt)}, and prepare clean-air rooms`;
 }
 
-export function airActionTh(a: AirOutlook): string {
-  return `แจ้งกลุ่มเสี่ยง (เด็ก ผู้สูงอายุ ผู้ป่วยโรคหัวใจ/ทางเดินหายใจ) ใน อ.${a.district.nameTh} ลดกิจกรรมกลางแจ้งช่วง ${outlookTime(a.peakAt)} และเตรียมห้องปลอดฝุ่น`;
+export function airActionTh(a: AirOutlook, districtName = a.district.nameTh): string {
+  return `แจ้งกลุ่มเสี่ยง (เด็ก ผู้สูงอายุ ผู้ป่วยโรคหัวใจ/ทางเดินหายใจ) ใน อ.${districtName} ลดกิจกรรมกลางแจ้งช่วง ${outlookTime(a.peakAt)} และเตรียมห้องปลอดฝุ่น`;
 }
 
 const MODEL_SOURCE = "Open-Meteo (โมเดลพยากรณ์) · PM2.5: CAMS";
