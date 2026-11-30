@@ -603,7 +603,7 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
           board already paid for once (docs/SHIP-AUDIT.md). */}
       {twin && <VerdictBand twin={twin} now={rainClock} onOpenEmergency={() => setIsEmergencyOpen(true)} />}
 
-      <section className="relative flex min-h-0 flex-none overflow-hidden border-t border-[var(--line)] lg:h-[60dvh] xl:h-auto xl:flex-1">
+      <section data-surface="cnx-map-workspace" className="relative flex min-h-0 flex-none overflow-clip border-t border-[var(--line)] lg:h-[60dvh] xl:h-auto xl:flex-1">
         {/* Left rail — social sidebar. Visible from lg onwards on tablets,
             from xl onwards on desktop with full width. */}
         {layout.socialRail && <aside
