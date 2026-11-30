@@ -40,7 +40,7 @@ export default function CnxOperationalPulse({ onOpenMetric, children, ...input }
   }, []);
   const { lang, t } = useLang();
   const brief = buildExecutiveBrief({ ...input, now });
-  return <section lang={lang} aria-label={t("สภาพที่วัดได้ในพื้นที่", "Measured operational conditions")} className="relative z-40 grid shrink-0 grid-cols-2 border-b border-[var(--line)] bg-[var(--bg-raised)] md:grid-cols-4 md:px-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-3">
+  return <section lang={lang} aria-label={t("สภาพที่วัดได้ในพื้นที่", "Measured operational conditions")} className="relative z-40 grid shrink-0 grid-cols-4 border-b border-[var(--line)] bg-[var(--bg-raised)] md:grid-cols-4 md:px-3 xl:flex xl:flex-wrap xl:items-center xl:gap-x-3">
     {brief.metrics.map((metric) => {
       const Icon = icons[metric.id];
       const concern = ["watch", "alert", "critical"].includes(metric.level);
@@ -63,13 +63,13 @@ export default function CnxOperationalPulse({ onOpenMetric, children, ...input }
         ? [parts[0], ...parts.slice(1).filter(part => part.includes("P.1"))].join(" · ") : context;
       const showState = metric.state !== "current" || metric.level !== "good";
       const description = `${t(metric.titleTh, metric.titleEn)} ${metric.value} ${unit} · ${state}. ${summary} · ${metric.source}${at ? ` · ${at}` : ""}`;
-      return <button key={metric.id} type="button" data-pulse-metric={metric.id} aria-label={description} onClick={() => onOpenMetric(metric.id)} title={description} className="flex min-h-11 min-w-0 flex-col items-start justify-center px-3 py-1 text-left transition-colors hover:bg-[var(--bg-surface)] xl:flex-row xl:flex-wrap xl:items-baseline xl:justify-start xl:gap-x-1.5 md:px-0 md:max-xl:pr-3">
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+      return <button key={metric.id} type="button" data-pulse-metric={metric.id} aria-label={description} onClick={() => onOpenMetric(metric.id)} title={description} className="cnx-compact-control flex min-w-0 flex-col items-start justify-center px-1 py-0.5 text-left transition-colors hover:bg-[var(--bg-surface)] md:flex-row md:flex-wrap md:items-baseline md:justify-start md:gap-x-1.5 md:px-0 md:max-xl:pr-3">
+        <span className="flex max-w-full items-center gap-x-1">
           <Icon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 self-center ${concern ? LEVEL_TEXT[metric.level] : "text-[var(--cool)]"}`} />
           <span className="text-[12px] text-[var(--dim)]">{label}</span>
-          <span className={compactUnit.length <= 14 ? "whitespace-nowrap" : undefined}><span className="font-mono text-[18px] leading-tight tabular-nums text-[var(--ink)]">{metric.value}</span>{" "}<span className="text-[11px] text-[var(--dim)]">{compactUnit}</span></span>
         </span>
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1 text-[11px] leading-snug text-[var(--dim)]">
+          <span className="max-w-full"><span className="font-mono text-[18px] leading-tight tabular-nums text-[var(--ink)]">{metric.value}</span>{" "}<span className="text-[11px] text-[var(--dim)]">{compactUnit}</span></span>
+        <span className="flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1 text-[11px] leading-snug text-[var(--dim)]">
           {showState && <span className={concern ? `font-semibold ${LEVEL_TEXT[metric.level]}` : undefined}>{state}</span>}
           {compactContext && <span>{compactContext}</span>}
           {at && <>{(showState || compactContext) && <span aria-hidden="true">·</span>}<time dateTime={metric.observedAt!}>{at}</time></>}

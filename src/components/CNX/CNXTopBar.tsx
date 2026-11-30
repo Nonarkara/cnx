@@ -270,25 +270,25 @@ export function VerdictBand({ twin, onOpenEmergency, now = Date.now() }: { twin:
       : t(`แบบจำลองควัน: ${hits} แนวในจังหวัด · ยังไม่ยืนยันว่าควันมาถึง`, `Smoke model: ${hits} paths in the province; not observed smoke arrival`)
     : null;
   const shortProvenance = !current ? t("ผลเก่า", "Outdated") : v.data_provenance === "live"
-    ? t("หลักฐานปัจจุบัน", "Current evidence") : v.data_provenance === "mixed"
-      ? t("หลักฐานผสม", "Mixed evidence") : t("ข้อมูลยังไม่ครบ", "Incomplete evidence");
+    ? t("ข้อมูลปัจจุบัน", "Current") : v.data_provenance === "mixed"
+      ? t("ข้อมูลผสม", "Mixed") : t("ข้อมูลไม่ครบ", "Incomplete");
   return (
-    <div lang={lang} data-surface="cnx-verdict-band" className={`relative flex items-center gap-x-3 border-b border-l-4 ${colour} px-3 py-1 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4`}>
-      <div className="min-w-0 flex-1 lg:contents">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+    <div lang={lang} data-surface="cnx-verdict-band" className={`relative flex items-center gap-x-2 border-b border-l-4 ${colour} px-2 py-0.5 sm:px-3`}>
+      <div className="min-w-0 flex-1 text-[13px] leading-snug">
+      <span className="mr-2 inline-flex items-baseline gap-x-1.5">
         <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[0.18em]">
           {current ? t(...CHIP_LABEL[v.level]) : v.level === "safe" ? t("ยืนยันหลักฐานใหม่", "VERIFY CURRENT EVIDENCE") : t(`ผลเดิม · ${CHIP_LABEL[v.level][0]}`, `PREVIOUS · ${CHIP_LABEL[v.level][1]}`)}
         </span>
-        <span title={provenance} className="text-[11px] leading-relaxed">{shortProvenance}</span>
-      </div>
-      <p data-verdict-summary className="min-w-0 text-[13px] font-semibold leading-snug">{current ? (modelSummary ?? fullHeadline) : t("ผลประเมินเก่าแล้ว — ตรวจค่าปัจจุบันและประกาศทางการก่อนตัดสินใจ", "Assessment expired — verify current readings and official notices before deciding")}</p>
+        <span title={provenance} className="text-[11px]">{shortProvenance}</span>
+      </span>
+      <p data-verdict-summary className="inline font-semibold">{current ? (modelSummary ?? fullHeadline) : t("ผลประเมินเก่าแล้ว — ตรวจค่าปัจจุบันและประกาศทางการก่อนตัดสินใจ", "Assessment expired — verify current readings and official notices before deciding")}</p>
       </div>
       <details
-        className="shrink-0 lg:col-start-3"
+        className="shrink-0"
         ref={evidence.ref}
         onToggle={evidence.onToggle}
       >
-        <summary aria-label={t("ตรวจเหตุผลและข้อจำกัด", "Evidence and limits")} className="flex min-h-11 cursor-pointer items-center gap-1 border border-[var(--line)] px-2 py-1 text-[12px] font-semibold hover:bg-[var(--bg-raised)]">
+        <summary aria-label={t("ตรวจเหตุผลและข้อจำกัด", "Evidence and limits")} className="cnx-compact-control flex cursor-pointer items-center gap-1 border border-[var(--line)] px-2 py-0.5 text-[12px] font-semibold hover:bg-[var(--bg-raised)]">
           <span aria-hidden="true">▸</span>{t("หลักฐาน", "Evidence")}
         </summary>
         {/* Anchored to the BAND, not to the summary: at 390 the summary wraps
@@ -369,7 +369,7 @@ export default function CnxTopBar(props: TopBarProps) {
 
   return (
     // Keep chrome content-sized: the map owns the vertical budget.
-    <header lang={lang} className={`relative z-50 flex shrink-0 flex-col border-b border-[var(--line)] bg-[var(--bg-raised)] ${compact ? "cnx-executive-header" : "cnx-operation-header"} px-3 py-1 sm:px-4`}>
+    <header lang={lang} className={`relative z-50 flex shrink-0 flex-col border-b border-[var(--line)] bg-[var(--bg-raised)] ${compact ? "cnx-executive-header" : "cnx-operation-header"} px-3 py-0 sm:px-4`}>
       <div className="flex items-center gap-1 lg:gap-3">
         <div className="flex shrink-0 items-center gap-2">
           <a href="/cnx" aria-label={t("หน้าแรก CNX ศูนย์ปฏิบัติการ", "CNX War Room home")} className="cnx-brand-plate flex h-8 w-11 sm:w-[52px] xl:w-[72px] shrink-0 items-center justify-center px-1.5">

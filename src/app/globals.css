@@ -369,3 +369,10 @@ samp {
   outline: 2px solid var(--cool);
   outline-offset: 2px;
 }
+
+/* Dense operational rows: pointer controls fit a line; small screens and
+   coarse pointers retain a 44 px target. Content may grow naturally. */
+.cnx-compact-control { min-height: 28px; }
+@media (max-width: 767px), (pointer: coarse) {
+  .cnx-compact-control { min-height: 44px; }
+}
