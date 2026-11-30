@@ -13,6 +13,7 @@
 // which turns the single-machine dependency into a visible state.
 
 import { useEffect, useState } from "react";
+import { useDisclosure } from "../../hooks/useDisclosure";
 import { useLang } from "../../hooks/useLang";
 import type { Lang } from "../../lib/i18n";
 import { RELAY_OFFLINE_AFTER_SEC, ageSeconds, sloCounts, sloState, type SloState, type TwinManifest } from "../../lib/cnx/twin-manifest";
@@ -52,6 +53,7 @@ const ORDER: Record<SloState, number> = { stale: 0, missing: 1, within: 2, "no-s
 
 export function FeedFreshnessStrip({ manifest, now }: { manifest: TwinManifest | null; now: number }) {
   const { lang, t } = useLang();
+  const disclosure = useDisclosure("feed-status");
 
   if (!manifest) {
     return (
@@ -84,7 +86,7 @@ export function FeedFreshnessStrip({ manifest, now }: { manifest: TwinManifest |
   };
 
   return (
-    <details className="sm:relative" data-testid="feed-freshness">
+    <details ref={disclosure.ref} onToggle={disclosure.onToggle} className="sm:relative" data-testid="feed-freshness">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 border border-[var(--line)] px-3 text-[12px] font-semibold text-[var(--ink)]">
         <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 ${allOnTime ? "sev-fill-good" : onTime === 0 ? "sev-fill-unknown" : "sev-fill-watch"}`} />
         <span className="tabular-nums"><span className="lg:hidden">{t(`ฟีด ${onTime}/${total}`, `Feeds ${onTime}/${total}`)}</span><span className="hidden lg:inline">{t(`ฟีดตรงเวลา ${onTime}/${total}`, `Feeds on time ${onTime}/${total}`)}</span></span>

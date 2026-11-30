@@ -86,6 +86,27 @@ function LevelChip({ level, chipTh, chipEn }: { level: string; chipTh?: string; 
 /** The official channel, framed apart from the board's own evidence. */
 function OfficialRows({ items }: { items: WatchItem[] }) {
   const { t } = useLang();
+  // A verified absence is orientation, not an active incident. Keep its
+  // source, time and qualification visible; expand the document checks.
+  const verifiedNone = items.length > 0 && items.every(item => item.id === "tmd-official" && item.level === "good" && item.chipEn === "None in force");
+  if (verifiedNone) return <section aria-labelledby="watch-official" data-official-state="none" className="border-l-2 border-[var(--line)] py-1 pl-2">
+    <h3 id="watch-official" className="sr-only">{t("ประกาศทางการ", "Official warnings")}</h3>
+    {items.map(item => <div key={item.id}>
+      <p className="text-[12px] font-semibold text-[var(--ink)]">{t(item.valueTh, item.valueEn)}</p>
+      <p className="text-[12px] text-[var(--dim)]">{t("ไม่ใช่การยืนยันว่าปลอดภัย", "Not an all-clear.")}</p>
+      <DataAge observedAt={item.observedAt} source={item.source} staleAfterMs={watchItemStaleAfterMs(item)} className="mt-1 block" />
+      <details className="group text-[12px] text-[var(--ink)]">
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-1 font-semibold text-[var(--cool)]"><span aria-hidden="true" className="inline-block group-open:rotate-90">▸</span>{t("รายละเอียดและพยากรณ์ TMD", "TMD details & forecasts")}</summary>
+        <p className="font-semibold">{t(item.systemTh, item.systemEn)}</p>
+        <p className="mt-1 max-w-[65ch] leading-relaxed text-[var(--dim)]">{t(item.evidenceTh, item.evidenceEn)}</p>
+        <p className="mt-1 leading-relaxed text-[var(--dim)]">{t("ประกาศ CAP ไม่แทนพยากรณ์อากาศประจำวันหรือ 7 วัน", "CAP notices do not replace the daily or seven-day weather forecast.")}</p>
+        <div className="flex flex-wrap gap-x-4 text-[var(--cool)]">
+          <a href="https://www.tmd.go.th/forecast/daily" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">{t("TMD ประจำวัน ↗", "TMD daily ↗")}</a>
+          <a href="https://tmd.go.th/en/forecast/sevenday" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">{t("TMD 7 วัน ↗", "TMD seven-day ↗")}</a>
+        </div>
+      </details>
+    </div>)}
+  </section>;
   return (
     <section aria-labelledby="watch-official" className="flex flex-col gap-2">
       <h3 id="watch-official" className="sr-only">{t("ประกาศทางการ", "Official warnings")}</h3>

@@ -87,8 +87,10 @@ the OpenNext adapter). Expected wall time: 2–4 min on Node 22.
 > **If the build hangs at 0% CPU**: confirm `node --version` matches `.nvmrc`,
 > run `nvm use`, and inspect the build log. Other Node major versions are outside
 > this project's tested runtime range.
-> Preserve other projects’ services; do not stop them to make room for a build. If still hung after 5
-> minutes, kill it and retry — the hang is intermittent and load-dependent.
+> Preserve other projects’ services; do not stop them to make room for a build.
+> Check the log, process state and disk I/O before intervening. Repeated cold builds
+> do not fix blocked disk reads. Stop only your own stalled build when diagnosis
+> justifies it; use the exact successful CI artifact when local I/O is unreliable.
 
 ## 5. Deploy
 

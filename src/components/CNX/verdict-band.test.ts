@@ -21,13 +21,13 @@ afterEach(async () => {
 let root: Root | null = null;
 
 /** Render in one language mode; the band shows that language only. */
-async function render(lang: Lang, over: Partial<CnxTwinResponse["verdict"]> = {}): Promise<HTMLDivElement> {
+async function render(lang: Lang, over: Partial<CnxTwinResponse["verdict"]> = {}, onOpenEmergency: () => void = () => {}): Promise<HTMLDivElement> {
   __resetLangForTests(lang);
   const twin = { province_th: "เชียงใหม่", province_en: "Chiang Mai", verdict: { ...computeVerdict(inputs), ...over } } as CnxTwinResponse;
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(async () => root!.render(createElement(VerdictBand, { twin, onOpenEmergency: () => {} })));
+  await act(async () => root!.render(createElement(VerdictBand, { twin, onOpenEmergency })));
   return container;
 }
 
@@ -35,7 +35,7 @@ describe("verdict band action and evidence presentation", () => {
   it("does not carry a cached calm verdict forward after its assessment expires", async () => {
     const container = await render("en", { level: "safe", computedAt: new Date(Date.now() - 3_600_000).toISOString() });
     const band = container.querySelector('[data-surface="cnx-verdict-band"]')!;
-    expect(band.querySelector(":scope > p")?.textContent).toContain("Assessment expired");
+    expect(band.querySelector("[data-verdict-summary]")?.textContent).toContain("Assessment expired");
     expect(band.textContent).toContain("VERIFY CURRENT EVIDENCE");
     expect(band.textContent).not.toContain("NO ELEVATED SIGNAL");
     expect(band.textContent).toContain("Previous assessment, not current conditions");
@@ -132,4 +132,62 @@ describe("the band's surfaces", () => {
     expect(panelText).toContain("Chiang Mai");
     expect(panelText).toContain("DDPM");
   });
+});
+
+
+describe("concise modeled-smoke orientation", () => {
+  it("keeps count, modeled status and arrival uncertainty visible while the exact technical headline stays one action away", async () => {
+    const verdict = computeVerdict({ ...inputs, pm25_now: 18.5, ping_capacity_ratio: 0.3,
+      flood_provenance: "live", fire_count: 3, wind_kmh: 8,
+      smoke_near_cnx: 6, smoke_hits_cnx: 10, smoke_method: "forecast-field" });
+    const c = await render("en", verdict);
+    const summary = c.querySelector("[data-verdict-summary]")!;
+    expect(summary.textContent).toContain("Smoke model: 6 paths near the city");
+    expect(summary.textContent).toContain("not observed smoke arrival");
+    expect(summary.textContent).not.toContain("850 hPa");
+    const detail = c.querySelector('[data-surface="cnx-verdict-band"] > details')!;
+    expect(detail.textContent).toContain(verdict.head_en);
+    expect(detail.querySelector("div")?.textContent).toContain("850 hPa");
+  });
+
+  it("retains the province count when no sampled path is near the city", async () => {
+    const verdict = computeVerdict({ ...inputs, pm25_now: 18.5, ping_capacity_ratio: 0.3,
+      flood_provenance: "live", fire_count: 3, wind_kmh: 8,
+      smoke_near_cnx: 0, smoke_hits_cnx: 10, smoke_method: "forecast-field" });
+    const c = await render("en", verdict);
+    const summary = c.querySelector("[data-verdict-summary]")!;
+    expect(verdict.reasons[0]?.domain).toBe("haze");
+    expect(summary.textContent).toContain("10 paths in the province");
+    expect(summary.textContent).toContain("not observed smoke arrival");
+  });
+});
+
+
+it("closes expanded evidence with Escape and returns focus to its summary", async () => {
+  const c = await render("en");
+  const details = c.querySelector<HTMLDetailsElement>('[data-surface="cnx-verdict-band"] > details')!;
+  const summary = details.querySelector<HTMLElement>("summary")!;
+  await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); });
+  const nested = details.querySelector<HTMLElement>("details summary")!;
+  nested.focus();
+  const escape = new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true});
+  await act(async () => nested.dispatchEvent(escape));
+  expect(details.open).toBe(false);
+  expect(document.activeElement).toBe(summary);
+  expect(escape.defaultPrevented).toBe(true);
+});
+
+
+it("hands the emergency modal a visible summary as its focus-return target", async () => {
+  let opener: Element | null = null;
+  const c = await render("en", {}, () => { opener = document.activeElement; });
+  const details = c.querySelector<HTMLDetailsElement>('[data-surface="cnx-verdict-band"] > details')!;
+  const summary = details.querySelector<HTMLElement>("summary")!;
+  await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); });
+  const hotlines = [...details.querySelectorAll("button")].find(el => el.textContent === "Official hotlines")!;
+  hotlines.focus();
+  await act(async () => { hotlines.click(); });
+  expect(details.open).toBe(false);
+  expect(opener).toBe(summary);
+  expect(document.activeElement).toBe(summary);
 });

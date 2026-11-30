@@ -22,7 +22,7 @@ it.each([false, true])("opens all four haze evidence rows without changing the s
   __resetLangForTests("en");
   vi.spyOn(window, "matchMedia").mockImplementation(query => ({ matches: (query.includes("1280") || query.includes("1024")) && desktop, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: () => true }));
   await act(async () => root.render(<CnxApp />));
-  const selectedDesk = () => container.querySelector(desktop ? 'aside[aria-label="Operations desk"] [aria-pressed="true"]' : '[role="group"][aria-label="Switch panel"] [aria-pressed="true"]')?.textContent;
+  const selectedDesk = () => container.querySelector<HTMLSelectElement>(desktop ? 'aside[aria-label="Operations desk"] select' : '#hazard-panels select')?.value;
   const initialDesk = selectedDesk();
   expect(initialDesk).toBeDefined();
   for (const source of ["CAMS aerosol column (AOD 550)", "AERONET ground-truth AOD", "Smoke trajectory", "Haze webcam vision"]) {

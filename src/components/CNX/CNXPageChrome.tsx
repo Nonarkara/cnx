@@ -24,30 +24,10 @@ export function LangToggle() {
   );
 }
 
-function BookIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 7v14" />
-      <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
-    </svg>
-  );
-}
-
 const NAV_LINK =
   "flex items-center border-r border-[var(--line)] px-3 text-[11px] font-bold uppercase tracking-[0.1em] transition-colors";
 
-export function AboutPageHeader() {
+export function AboutPageHeader({ page = "about" }: { page?: "about" | "research" }) {
   const version = process.env.NEXT_PUBLIC_APP_VERSION;
   const { t } = useLang();
   const rcad = t(
@@ -105,11 +85,14 @@ export function AboutPageHeader() {
               {t("แผนที่", "Map")}
             </a>
             <a
-              aria-current="page"
-              className={`${NAV_LINK} border-b-2 border-b-[var(--cool)] bg-[var(--cool-dim)] text-[var(--cool)]`}
+              aria-current={page === "about" ? "page" : undefined}
+              className={`${NAV_LINK} ${page === "about" ? "border-b-2 border-b-[var(--cool)] bg-[var(--cool-dim)] text-[var(--cool)]" : "text-[var(--dim)] hover:bg-[var(--bg-raised)] hover:text-[var(--ink)]"}`}
               href="/cnx/about"
             >
               {t("เกี่ยวกับ", "About")}
+            </a>
+            <a href="/cnx/research" aria-current={page === "research" ? "page" : undefined} className={`${NAV_LINK} ${page === "research" ? "border-b-2 border-b-[var(--cool)] bg-[var(--cool-dim)] text-[var(--cool)]" : "text-[var(--dim)] hover:bg-[var(--bg-raised)] hover:text-[var(--ink)]"}`}>
+              {t("งานวิจัย", "Research")}
             </a>
           </nav>
         </div>
@@ -122,8 +105,8 @@ export function AboutPageHeader() {
               aria-label={back}
               className="inline-flex min-h-[44px] items-center gap-1 border border-[var(--line)] px-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--dim)] transition-colors hover:border-[var(--cool)] hover:text-[var(--cool)] sm:px-3"
             >
-              <BookIcon />
-              <span className="hidden sm:inline">{t("คู่มือ", "Manual")}</span>
+              <span aria-hidden="true">←</span>
+              <span className="hidden sm:inline">{t("แผนที่", "Map")}</span>
             </a>
           </div>
           <LangToggle />
