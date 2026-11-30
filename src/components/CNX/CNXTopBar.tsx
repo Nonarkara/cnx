@@ -5,7 +5,7 @@
 // Replaces the existing minimal CNXTopBar with a richer version that
 // shows live flood/air/fires/social counters in the masthead.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useDisclosure } from "../../hooks/useDisclosure";
 import { Bell, BookOpen, Database, FileText, FlaskConical, Moon, PhoneCall, Sun, Wind, LayoutDashboard, Map as MapIcon } from "lucide-react";
 import { useDarkMode } from "../../hooks/useDarkMode";
@@ -29,7 +29,6 @@ import type { AsmcResponse } from "../../lib/cnx/asmc";
 import type { SmokeTrajectoryResponse } from "../../lib/cnx/smoke-trajectory";
 import { HOTLINES } from "../../lib/cnx/verdict";
 import { isVerdictCurrent } from "../../lib/cnx/verdict-age";
-import { claimExclusiveOverlay, onExclusiveOverlay } from "../../lib/cnx/exclusive-overlay";
 import type { FetchResult } from "../../lib/cnx/opensky";
 import type { RfdFiresResponse } from "../../lib/cnx/fire-rfd";
 import type { AerosolResponse } from "../../lib/cnx/aerosol";
@@ -250,15 +249,7 @@ function VerdictEvidence({
  */
 export function VerdictBand({ twin, onOpenEmergency, now = Date.now() }: { twin: CnxTwinResponse; onOpenEmergency: () => void; now?: number }) {
   const { lang, t } = useLang();
-  const panelRef = useRef<HTMLDetailsElement | null>(null);
-  // Another exclusive overlay opened: stand down.
-  useEffect(
-    () =>
-      onExclusiveOverlay("verdict-panel", () => {
-        if (panelRef.current) panelRef.current.open = false;
-      }),
-    [],
-  );
+  const evidence = useDisclosure("verdict-panel");
   const v = twin.verdict;
   const current = isVerdictCurrent(v.computedAt, now);
   const colour = verdictColour(!current && v.level === "safe" ? "watch" : v.level);
@@ -294,15 +285,8 @@ export function VerdictBand({ twin, onOpenEmergency, now = Date.now() }: { twin:
       </div>
       <details
         className="shrink-0 lg:col-start-3"
-        ref={panelRef}
-        onToggle={(event) => {
-          // Opening this panel closes the map's Layers control, and the map
-          // closes this one: the panel is right-anchored and the Layers
-          // control opens over the map's left column, so at 390 px the
-          // panel covered 95% of the basemap <select>. One map control
-          // uncovered at a time — see src/lib/cnx/exclusive-overlay.ts.
-          if (event.currentTarget.open) claimExclusiveOverlay("verdict-panel");
-        }}
+        ref={evidence.ref}
+        onToggle={evidence.onToggle}
       >
         <summary aria-label={t("ตรวจเหตุผลและข้อจำกัด", "Evidence and limits")} className="flex min-h-11 cursor-pointer items-center gap-1 border border-[var(--line)] px-2 py-1 text-[12px] font-semibold hover:bg-[var(--bg-raised)]">
           <span aria-hidden="true">▸</span>{t("หลักฐาน", "Evidence")}

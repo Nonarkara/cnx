@@ -161,3 +161,18 @@ describe("concise modeled-smoke orientation", () => {
     expect(summary.textContent).toContain("not observed smoke arrival");
   });
 });
+
+
+it("closes expanded evidence with Escape and returns focus to its summary", async () => {
+  const c = await render("en");
+  const details = c.querySelector<HTMLDetailsElement>('[data-surface="cnx-verdict-band"] > details')!;
+  const summary = details.querySelector<HTMLElement>("summary")!;
+  await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); });
+  const nested = details.querySelector<HTMLElement>("details summary")!;
+  nested.focus();
+  const escape = new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true});
+  await act(async () => nested.dispatchEvent(escape));
+  expect(details.open).toBe(false);
+  expect(document.activeElement).toBe(summary);
+  expect(escape.defaultPrevented).toBe(true);
+});
