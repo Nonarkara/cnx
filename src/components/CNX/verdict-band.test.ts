@@ -21,13 +21,13 @@ afterEach(async () => {
 let root: Root | null = null;
 
 /** Render in one language mode; the band shows that language only. */
-async function render(lang: Lang, over: Partial<CnxTwinResponse["verdict"]> = {}): Promise<HTMLDivElement> {
+async function render(lang: Lang, over: Partial<CnxTwinResponse["verdict"]> = {}, onOpenEmergency: () => void = () => {}): Promise<HTMLDivElement> {
   __resetLangForTests(lang);
   const twin = { province_th: "เชียงใหม่", province_en: "Chiang Mai", verdict: { ...computeVerdict(inputs), ...over } } as CnxTwinResponse;
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(async () => root!.render(createElement(VerdictBand, { twin, onOpenEmergency: () => {} })));
+  await act(async () => root!.render(createElement(VerdictBand, { twin, onOpenEmergency })));
   return container;
 }
 
@@ -175,4 +175,19 @@ it("closes expanded evidence with Escape and returns focus to its summary", asyn
   expect(details.open).toBe(false);
   expect(document.activeElement).toBe(summary);
   expect(escape.defaultPrevented).toBe(true);
+});
+
+
+it("hands the emergency modal a visible summary as its focus-return target", async () => {
+  let opener: Element | null = null;
+  const c = await render("en", {}, () => { opener = document.activeElement; });
+  const details = c.querySelector<HTMLDetailsElement>('[data-surface="cnx-verdict-band"] > details')!;
+  const summary = details.querySelector<HTMLElement>("summary")!;
+  await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); });
+  const hotlines = [...details.querySelectorAll("button")].find(el => el.textContent === "Official hotlines")!;
+  hotlines.focus();
+  await act(async () => { hotlines.click(); });
+  expect(details.open).toBe(false);
+  expect(opener).toBe(summary);
+  expect(document.activeElement).toBe(summary);
 });

@@ -302,7 +302,7 @@ export function VerdictBand({ twin, onOpenEmergency, now = Date.now() }: { twin:
             derivation: the map's control row ends 78 px below the map's top
             edge and the panel keeps 16 px from it. */}
         <div className="absolute right-0 top-full z-40 mt-[var(--cnx-map-control-clear)] max-h-[calc(100dvh_-_11rem)] w-[min(34rem,calc(100vw_-_2rem))] overflow-y-auto border border-[var(--line)] bg-[var(--bg-raised)] p-3 text-[var(--ink)]">
-          <VerdictEvidence twin={twin} t={t} onOpenEmergency={onOpenEmergency} outdated={!current} fullHeadline={modelSummary ? fullHeadline : undefined} provenance={provenance} />
+          <VerdictEvidence twin={twin} t={t} onOpenEmergency={() => { evidence.close(true); onOpenEmergency(); }} outdated={!current} fullHeadline={modelSummary ? fullHeadline : undefined} provenance={provenance} />
         </div>
       </details>
     </div>
