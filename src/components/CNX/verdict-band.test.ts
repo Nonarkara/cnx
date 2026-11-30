@@ -35,7 +35,7 @@ describe("verdict band action and evidence presentation", () => {
   it("does not carry a cached calm verdict forward after its assessment expires", async () => {
     const container = await render("en", { level: "safe", computedAt: new Date(Date.now() - 3_600_000).toISOString() });
     const band = container.querySelector('[data-surface="cnx-verdict-band"]')!;
-    expect(band.querySelector(":scope > p")?.textContent).toContain("Assessment expired");
+    expect(band.querySelector("[data-verdict-summary]")?.textContent).toContain("Assessment expired");
     expect(band.textContent).toContain("VERIFY CURRENT EVIDENCE");
     expect(band.textContent).not.toContain("NO ELEVATED SIGNAL");
     expect(band.textContent).toContain("Previous assessment, not current conditions");
@@ -131,5 +131,33 @@ describe("the band's surfaces", () => {
     // the province and the emergency numbers travel with the reasoning
     expect(panelText).toContain("Chiang Mai");
     expect(panelText).toContain("DDPM");
+  });
+});
+
+
+describe("concise modeled-smoke orientation", () => {
+  it("keeps count, modeled status and arrival uncertainty visible while the exact technical headline stays one action away", async () => {
+    const verdict = computeVerdict({ ...inputs, pm25_now: 18.5, ping_capacity_ratio: 0.3,
+      flood_provenance: "live", fire_count: 3, wind_kmh: 8,
+      smoke_near_cnx: 6, smoke_hits_cnx: 10, smoke_method: "forecast-field" });
+    const c = await render("en", verdict);
+    const summary = c.querySelector("[data-verdict-summary]")!;
+    expect(summary.textContent).toContain("Smoke model: 6 paths near the city");
+    expect(summary.textContent).toContain("not observed smoke arrival");
+    expect(summary.textContent).not.toContain("850 hPa");
+    const detail = c.querySelector('[data-surface="cnx-verdict-band"] > details')!;
+    expect(detail.textContent).toContain(verdict.head_en);
+    expect(detail.querySelector("div")?.textContent).toContain("850 hPa");
+  });
+
+  it("retains the province count when no sampled path is near the city", async () => {
+    const verdict = computeVerdict({ ...inputs, pm25_now: 18.5, ping_capacity_ratio: 0.3,
+      flood_provenance: "live", fire_count: 3, wind_kmh: 8,
+      smoke_near_cnx: 0, smoke_hits_cnx: 10, smoke_method: "forecast-field" });
+    const c = await render("en", verdict);
+    const summary = c.querySelector("[data-verdict-summary]")!;
+    expect(verdict.reasons[0]?.domain).toBe("haze");
+    expect(summary.textContent).toContain("10 paths in the province");
+    expect(summary.textContent).toContain("not observed smoke arrival");
   });
 });

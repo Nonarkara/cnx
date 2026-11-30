@@ -150,11 +150,15 @@ function VerdictEvidence({
   t,
   onOpenEmergency,
   outdated = false,
+  fullHeadline,
+  provenance,
 }: {
   twin: CnxTwinResponse;
   t: (th: string, en: string | null | undefined) => string;
   onOpenEmergency: () => void;
   outdated?: boolean;
+  fullHeadline?: string;
+  provenance?: string;
 }) {
   const v = twin.verdict;
   const topReason = v.reasons[0];
@@ -176,6 +180,8 @@ function VerdictEvidence({
       <p className="font-mono text-[11px] uppercase tracking-[0.14em]">
         {t(`${twin.province_th} · ปภ. ${HOTLINES.ddpm} · การแพทย์ฉุกเฉิน ${HOTLINES.ems}`, `${twin.province_en} · DDPM ${HOTLINES.ddpm} · EMS ${HOTLINES.ems}`)}
       </p>
+      {provenance && <p className="text-[12px] leading-relaxed">{provenance}</p>}
+      {fullHeadline && <p className="text-[13px] font-semibold leading-relaxed">{fullHeadline}</p>}
       {outdated && <p className="text-[12px] leading-relaxed">
         {t("ผลประเมินก่อนหน้า ไม่ใช่สถานะปัจจุบัน: ", "Previous assessment, not current conditions: ")}{t(v.head_th, v.head_en)}
         {" · "}<time dateTime={v.computedAt}>{v.computedAt || t("ไม่ทราบเวลา", "unknown time")}</time>
@@ -261,17 +267,33 @@ export function VerdictBand({ twin, onOpenEmergency, now = Date.now() }: { twin:
     : v.data_provenance === "mixed"
     ? t("หลักฐานผสม — ตรวจข้อจำกัด", "Mixed evidence — check limitations")
     : t("หลักฐานปัจจุบันยังไม่ครบ", "Current evidence incomplete");
+  const primary = v.reasons[0];
+  const plume = primary?.domain === "haze" && !primary.isCaveat
+    ? primary.evidence?.match(/^near=(\d+) hits=(\d+)(?:\s|$)/) : null;
+  const near = plume ? Number(plume[1]) : NaN;
+  const hits = plume ? Number(plume[2]) : NaN;
+  const fullHeadline = t(v.head_th, v.head_en);
+  const modelSummary = current && Number.isSafeInteger(near) && Number.isSafeInteger(hits) && near >= 0 && hits >= near && hits > 0
+    ? near > 0
+      ? t(`แบบจำลองควัน: ${near} แนวใกล้เมือง · ยังไม่ยืนยันว่าควันมาถึง`, `Smoke model: ${near} paths near the city; not observed smoke arrival`)
+      : t(`แบบจำลองควัน: ${hits} แนวในจังหวัด · ยังไม่ยืนยันว่าควันมาถึง`, `Smoke model: ${hits} paths in the province; not observed smoke arrival`)
+    : null;
+  const shortProvenance = !current ? t("ผลเก่า", "Outdated") : v.data_provenance === "live"
+    ? t("หลักฐานปัจจุบัน", "Current evidence") : v.data_provenance === "mixed"
+      ? t("หลักฐานผสม", "Mixed evidence") : t("ข้อมูลยังไม่ครบ", "Incomplete evidence");
   return (
-    <div lang={lang} data-surface="cnx-verdict-band" className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-l-4 ${colour} px-3 py-1 lg:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4`}>
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+    <div lang={lang} data-surface="cnx-verdict-band" className={`relative flex items-center gap-x-3 border-b border-l-4 ${colour} px-3 py-1 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-4`}>
+      <div className="min-w-0 flex-1 lg:contents">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[0.18em]">
           {current ? t(...CHIP_LABEL[v.level]) : v.level === "safe" ? t("ยืนยันหลักฐานใหม่", "VERIFY CURRENT EVIDENCE") : t(`ผลเดิม · ${CHIP_LABEL[v.level][0]}`, `PREVIOUS · ${CHIP_LABEL[v.level][1]}`)}
         </span>
-        <span className="text-[11px] leading-relaxed">{provenance}</span>
+        <span title={provenance} className="text-[11px] leading-relaxed">{shortProvenance}</span>
       </div>
-      <p className="col-span-2 row-start-2 min-w-0 text-[13px] font-semibold leading-snug lg:col-span-1 lg:col-start-2 lg:row-start-1">{current ? t(v.head_th, v.head_en) : t("ผลประเมินเก่าแล้ว — ตรวจค่าปัจจุบันและประกาศทางการก่อนตัดสินใจ", "Assessment expired — verify current readings and official notices before deciding")}</p>
+      <p data-verdict-summary className="min-w-0 text-[13px] font-semibold leading-snug">{current ? (modelSummary ?? fullHeadline) : t("ผลประเมินเก่าแล้ว — ตรวจค่าปัจจุบันและประกาศทางการก่อนตัดสินใจ", "Assessment expired — verify current readings and official notices before deciding")}</p>
+      </div>
       <details
-        className="col-start-2 row-start-1 lg:col-start-3"
+        className="shrink-0 lg:col-start-3"
         ref={panelRef}
         onToggle={(event) => {
           // Opening this panel closes the map's Layers control, and the map
@@ -296,7 +318,7 @@ export function VerdictBand({ twin, onOpenEmergency, now = Date.now() }: { twin:
             derivation: the map's control row ends 78 px below the map's top
             edge and the panel keeps 16 px from it. */}
         <div className="absolute right-0 top-full z-40 mt-[var(--cnx-map-control-clear)] max-h-[calc(100dvh_-_11rem)] w-[min(34rem,calc(100vw_-_2rem))] overflow-y-auto border border-[var(--line)] bg-[var(--bg-raised)] p-3 text-[var(--ink)]">
-          <VerdictEvidence twin={twin} t={t} onOpenEmergency={onOpenEmergency} outdated={!current} />
+          <VerdictEvidence twin={twin} t={t} onOpenEmergency={onOpenEmergency} outdated={!current} fullHeadline={modelSummary ? fullHeadline : undefined} provenance={provenance} />
         </div>
       </details>
     </div>

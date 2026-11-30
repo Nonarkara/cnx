@@ -98,6 +98,29 @@ describe("official TMD row on the watch board", () => {
     expect(frame.querySelector(".sev-fill-good")).toBeNull();
   });
 
+  it("keeps verified absence, its source clock and the not-all-clear qualification outside the optional detail", async () => {
+    serve(FEED_LIVE([]));
+    const frame = officialFrame(await render("en"));
+    const details = frame.querySelector("details")!;
+    expect(details.open).toBe(false);
+    const orientation = frame.cloneNode(true) as HTMLElement;
+    orientation.querySelector("details")?.remove();
+    expect(orientation.textContent).toContain("No TMD warning in force for Chiang Mai");
+    expect(orientation.textContent).toContain("Not an all-clear");
+    expect(orientation.querySelector("time")).not.toBeNull();
+    expect(details.querySelector('a[href="https://www.tmd.go.th/forecast/daily"]')).not.toBeNull();
+    expect(details.textContent).toContain("CAP notices do not replace");
+  });
+
+  it("never puts an active official instruction behind the optional no-warning detail", async () => {
+    serve(FEED_LIVE([ALERT]));
+    const frame = officialFrame(await render("en"));
+    expect(frame.getAttribute("data-official-state")).not.toBe("none");
+    const instruction = [...frame.querySelectorAll("p")].find(p => p.textContent?.includes("Beware of flash floods"));
+    expect(instruction).toBeDefined();
+    expect(instruction!.closest("details")).toBeNull();
+  });
+
   it("shows unavailable when the route cannot be read", async () => {
     serve(null);
     const frame = officialFrame(await render("en"));
