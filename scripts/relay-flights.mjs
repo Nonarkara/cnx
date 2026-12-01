@@ -36,6 +36,7 @@ import { runWaterVision } from "./water-vision.mjs";
 import { runCitizenReports } from "./citizen-reports.mjs";
 import { runSocialRelay } from "./social-relay.mjs";
 import { runRainRelay } from "./rain-relay.mjs";
+import { collectRiverPayload } from "./relay-standby-core.mjs";
 import { runDamRelay } from "./dam-relay.mjs";
 import { createBackoff, parseRetryAfter } from "./provider-backoff.mjs";
 
@@ -388,41 +389,24 @@ let lastRiverAt = 0;
 async function pushRiverLevels() {
   if (Date.now() - lastRiverAt < RIVER_EVERY_MS) return;
   lastRiverAt = Date.now(); // set first: a failure retries next cycle, not every 30 s
+  let stage = "collection";
   try {
-    const base = "https://api-v3.thaiwater.net/api/v1/thaiwater30";
-    const headers = { Accept: "application/json", "User-Agent": UA };
-    const [wlRes, catRes] = await Promise.allSettled([
-      fetch(`${base}/public/waterlevel?province_code=50`, { headers, signal: AbortSignal.timeout(15_000) }),
-      fetch(`${base}/frontend/shared/tele_canal_station?province_code=50`, { headers, signal: AbortSignal.timeout(15_000) }),
-    ]);
-    if (wlRes.status === "rejected") throw wlRes.reason;
-    if (!wlRes.value.ok) throw new Error(`waterlevel ${wlRes.value.status}`);
-    const envelope = await wlRes.value.json();
-    let catalogueCount = null;
-    if (catRes.status === "fulfilled" && catRes.value.ok) {
-      try {
-        const j = await catRes.value.json();
-        const arr = j?.data?.tele_waterlevel;
-        catalogueCount = Array.isArray(arr) ? arr.length : null;
-      } catch {
-        // The catalogue is coverage context, not load-bearing — a failed
-        // read ships as null, which the edge reports as unread, never 0.
-      }
-    }
+    const payload = await collectRiverPayload();
+    stage = "ingest";
     const res = await fetch(RIVER_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Relay-Secret": RELAY_SECRET },
       // Never follow a redirect with the secret attached.
       redirect: "error",
-      body: JSON.stringify({ generatedAt: new Date().toISOString(), envelope, catalogueCount }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(20_000),
     });
-    const body = await res.text();
-    if (!res.ok) throw new Error(`ingest ${res.status} ${body.slice(0, 160)}`);
-    const n = Array.isArray(envelope?.data) ? envelope.data.length : 0;
-    console.log(`[relay] river levels pushed: ${n} rows, catalogue ${catalogueCount ?? "—"}`);
-  } catch (e) {
-    console.warn(`[relay] river push failed: ${e.message}`);
+    await res.body?.cancel();
+    if (res.status === 409) return; // A newer copy won the replay check.
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    console.log(`[relay] river levels pushed: ${payload.envelope.data.length} rows, catalogue ${payload.catalogueCount ?? "—"}`);
+  } catch (error) {
+    console.warn(`[relay] river ${stage} failed: ${error.name}${/^HTTP \d+$/.test(error.message) ? ` · ${error.message}` : ""}`);
   }
 }
 
