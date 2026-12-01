@@ -503,6 +503,7 @@ export const MANIFEST_EXCLUDED_ROUTES: Readonly<Record<string, string>> = {
   build: "Build identity, not data.",
   twin: "The province verdict, derived from the feeds listed here.",
   story: "Narrative over the feeds listed here.",
+  youtube: "Contextual media coverage for the office screen, outside operational evidence and feed targets.",
   flood: "Drill scenario only; answers unavailable without ?scenario= (measured water is river-level, rain, dam).",
   aircraft: "Per-aircraft metadata lookup on demand.",
   outbound: "A view over the flights feed.",
