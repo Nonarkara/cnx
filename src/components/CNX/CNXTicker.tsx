@@ -36,6 +36,7 @@ export default function CnxTicker({
     const air = metrics.find(m => m.id === "air");
     const water = metrics.find(m => m.id === "water");
     const fire = metrics.find(m => m.id === "fire");
+    const mobility = metrics.find(m => m.id === "mobility");
     if (air) {
       out.push({
         key: "pm25",
@@ -88,9 +89,11 @@ export default function CnxTicker({
         key: "flights",
 
         label: t("น่านฟ้า", "Airspace"),
-        value: withheld
-          ? t(`${total} ลำ · ไม่ผ่านเกณฑ์ ${withheld}`, `${total} aircraft · ${withheld} withheld`)
-          : t(`${total} ลำ`, `${total} aircraft`),
+        value: mobility?.state !== "current"
+          ? t("ไม่มีข้อมูลการบินล่าสุด", "No current aircraft data")
+          : withheld
+            ? t(`${total} ลำ · ไม่ผ่านเกณฑ์ ${withheld}`, `${total} aircraft · ${withheld} withheld`)
+            : t(`${total} ลำ`, `${total} aircraft`),
       });
     }
     if (social) {

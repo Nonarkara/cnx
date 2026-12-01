@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import CnxTicker from "./CNXTicker";
-import type { ExecutiveMetric } from "../../lib/cnx/executive-brief";
+import { buildExecutiveBrief, type ExecutiveMetric } from "../../lib/cnx/executive-brief";
+import type { FetchResult } from "../../lib/cnx/opensky";
 const metric = (id: ExecutiveMetric["id"], state: ExecutiveMetric["state"], value = "0"): ExecutiveMetric => ({ id, state, value, unit: "", level: state === "current" ? "good" : "unknown" } as ExecutiveMetric);
 import type { CctvFeedResponse, CnxFiresResponse } from "../../types/cnx";
 
@@ -32,6 +33,25 @@ describe("operational feed summary", () => {
       metrics: [metric("air", "current", "0")], fires: null, social: null, story: null, flights: null, cctv: null,
     }));
     expect(html).toContain("0 µg/m³");
+  });
+  it.each([
+    { ageMs: 15 * 60_000, degraded: false },
+    { ageMs: 60_000, degraded: true },
+  ])("never presents a retained aircraft count as current ($ageMs ms, degraded=$degraded)", ({ ageMs, degraded }) => {
+    const now = new Date("2026-12-01T09:00:00Z");
+    const flights: FetchResult = {
+      airborne: [],
+      ground: [],
+      observedAt: now.getTime() - ageMs,
+      fetchedAt: now.getTime(),
+      degraded,
+    };
+    const { metrics } = buildExecutiveBrief({ flights, now });
+    const html = renderToStaticMarkup(createElement(CnxTicker, {
+      metrics, flights, fires: null, social: null, story: null, cctv: null,
+    }));
+    expect(html).toContain("ไม่มีข้อมูลการบินล่าสุด");
+    expect(html).not.toContain("0 ลำ");
   });
   it("agrees with the pulse when formerly live air and fire readings expire", () => {
     const html = renderToStaticMarkup(createElement(CnxTicker, {
