@@ -16,7 +16,7 @@
 //     hands it a data: URL — so data: and blob: must be allowed here.
 //   - no plugins, no <base> hijack, forms post only here, nobody may frame us.
 
-export const FRAME_HOSTS = ["'self'", "https://webcams.windy.com", "https://www.windy.com", "https://public.tableau.com"];
+export const FRAME_HOSTS = ["'self'", "https://webcams.windy.com", "https://www.windy.com", "https://public.tableau.com", "https://www.youtube-nocookie.com"];
 // Host sources without a port match only the default port; the broker is on 8883.
 export const SOCKET_HOSTS = ["wss://cmutransit-ws.bda.co.th:8883"];
 
