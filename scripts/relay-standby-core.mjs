@@ -44,14 +44,18 @@ async function json(fetchImpl, url) {
 }
 
 async function collect(id, fetchImpl, now) {
-  // Stamp before collection: a racing newer Mac push wins the replay check.
+  if (id !== "rain") return collectRiverPayload(fetchImpl, now);
+  // Stamp before collection so an older batch cannot overwrite a newer one.
   const generatedAt = new Date(now()).toISOString();
-  if (id === "rain") {
-    const source = await json(fetchImpl, `${SOURCE}/public/rain_24h?province_code=50`);
-    const rows = (Array.isArray(source?.data) ? source.data : []).map(compactRainRow).filter(Boolean);
-    if (!rows.length) throw new Error("source has no usable rain rows");
-    return { generatedAt, rows };
-  }
+  const source = await json(fetchImpl, `${SOURCE}/public/rain_24h?province_code=50`);
+  const rows = (Array.isArray(source?.data) ? source.data : []).map(compactRainRow).filter(Boolean);
+  if (!rows.length) throw new Error("source has no usable rain rows");
+  return { generatedAt, rows };
+}
+
+// Decode the primary reading before requesting optional coverage metadata.
+export async function collectRiverPayload(fetchImpl = fetch, now = Date.now) {
+  const generatedAt = new Date(now()).toISOString();
   const envelope = await json(fetchImpl, `${SOURCE}/public/waterlevel?province_code=50`);
   if (!Array.isArray(envelope?.data) || !envelope.data.length || envelope.data.length > 2000 || !envelope.data.every(row => row && typeof row === "object" && !Array.isArray(row))) throw new Error("source has no usable river envelope");
   let catalogueCount = null;
