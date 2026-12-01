@@ -815,6 +815,7 @@ function buildFromEnvelope(
 }
 
 let cache: { at: number; value: RiverLevelResponse; ttlMs: number } | null = null;
+let nextRelayCheckAt = 0;
 
 /**
  * Failures are cached too, and for LONGER than successes.
@@ -839,13 +840,14 @@ const FAILURE_TTL_MS = 30 * 60_000;
 /** Test seam. */
 export function resetRiverLevelCache(): void {
   cache = null;
+  nextRelayCheckAt = 0;
 }
 
 export async function fetchRiverLevel(): Promise<RiverLevelResponse> {
   const now = Date.now();
-  if (cache) {
-    if (now - cache.at < cache.ttlMs) return cache.value;
-  }
+  const cached = cache && now - cache.at < cache.ttlMs ? cache.value : null;
+  if (cached && (cached.provenance === "live" || now < nextRelayCheckAt)) return cached;
+  nextRelayCheckAt = now + RIVER_LEVEL_RELAY_TTL_MS;
 
   // ── Tier 1: the relay's copy ────────────────────────────────────
   // A residential IP reads ThaiWater without the shared-egress throttle
@@ -874,6 +876,9 @@ export async function fetchRiverLevel(): Promise<RiverLevelResponse> {
     // A fresh copy with nothing usable falls through to the direct
     // read — an empty relay copy is not proof the river is empty.
   }
+
+  // Direct fallback stays in cooldown even if the relay is still unavailable.
+  if (cached) return cached;
 
   // ── Tier 2: the direct read ─────────────────────────────────────
   // Works from a residential IP; from Cloudflare it 429s (shared
