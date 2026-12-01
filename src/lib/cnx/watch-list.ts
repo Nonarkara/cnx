@@ -551,7 +551,7 @@ function rfdItem(rfd: RfdFiresResponse | null, now: Date): WatchItem {
     ...base,
     level: count > 0 ? "watch" : "good",
     valueTh: `${count} จุด 7 วัน · ในเขตป่า ${Math.round((rfd.forestShare ?? 0) * 100)}%`,
-    valueEn: `${count} detections over 7 days; ${(rfd.forestShare ?? 0) * 100}% in forest tenure`,
+    valueEn: `${count} detections over 7 days; ${Math.round((rfd.forestShare ?? 0) * 100)}% in forest tenure`,
     evidenceTh: "จุดความร้อนสะสม 7 วันของหน่วยงาน ไม่ใช่ไฟที่กำลังลุกไหม้ · จุดในเขตป่าสงวนต้องการการตรวจสอบภาคสนาม",
     evidenceEn: "7-day agency accumulation, not actively burning fires; detections inside forest reserves need field verification",
     actionTh: count > 0 ? "ตรวจสอบจุดในเขตป่ากับหน่วยป้องกันไฟภาคสนาม" : null,

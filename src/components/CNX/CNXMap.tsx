@@ -468,7 +468,7 @@ function buildGridRing(centre: [number, number], radiusKm: number): [number, num
 }
 
 interface MapProps {
-  flights: FlightState[];
+  flights: FlightState[] | null;
   heritage?: CnxHeritageSite[];
   airStations?: AirStation[];
   fireHotspots?: FireHotspot[];
@@ -1019,7 +1019,7 @@ export default function CNXMap({
   const hazeById = useMemo(() => new globalThis.Map(cameraHaze.map((h) => [h.cameraId, h])), [cameraHaze]);
 
   const layers = useMemo(() => {
-    const flightLayers = buildFlightLayers(flights);
+    const flightLayers = buildFlightLayers(flights ?? []);
 
     // Heritage sites — small fixed-pixel gold markers, not km-wide halos.
     const heritageLayer = new ScatterplotLayer<CnxHeritageSite>({
@@ -2088,14 +2088,16 @@ export default function CNXMap({
         </div>
       </details>
 
-      {/* Flight count badge, top-right */}
+      {/* Airspace snapshot, top-right */}
       <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5 bg-[var(--bg-raised)] px-2 py-1">
         <span
           aria-hidden="true"
-          className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--cool)]"
+          className={`inline-block h-1.5 w-1.5 rounded-full ${flights ? "bg-[var(--cool)]" : "bg-[var(--dim)]"}`}
         />
         <span className="text-[12px] font-semibold text-[var(--cool)]">
-          {t(`${flights.length} เที่ยวบิน`, `${flights.length} ${flights.length === 1 ? "flight" : "flights"}`)}
+          {flights
+            ? t(`${flights.length} ลำ`, `${flights.length} aircraft`)
+            : t("ไม่มีข้อมูลการบินล่าสุด", "No current aircraft data")}
         </span>
       </div>
 

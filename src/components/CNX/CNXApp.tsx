@@ -7,6 +7,7 @@
 
 import type { RainResponse } from "../../lib/cnx/rain";
 import { buildHazeWatchState } from "../../lib/cnx/haze-watch-state";
+import { isCurrentGaugeReading } from "../../lib/cnx/verdict";
 import { currentRainSummary } from "../../lib/cnx/rain-core";
 import CnxRainPanel from "./CNXRainPanel";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -199,6 +200,10 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
   const currentRain = useMemo(() => currentRainSummary(rain, rainClock), [rain, rainClock]);
   const operationalHandoff = useMemo(() => buildOperationalHandoff({ now: rainClock, rain: currentRain, gauges: riverGauges, smoke }), [rainClock, currentRain, riverGauges, smoke]);
   const operationalNotes = useMemo(() => operationalHandoff.map(row => ({ th: `${row.titleTh}: ${row.th} ${row.actionTh} · ${row.sourceUrl}`, en: `${row.titleEn}: ${row.en} ${row.actionEn} · ${row.sourceUrl}` })).concat([{ th: "ตรวจพยากรณ์ TMD ประจำวันและ 7 วันควบคู่ประกาศ CAP: https://www.tmd.go.th/forecast/daily · https://tmd.go.th/en/forecast/sevenday", en: "Check TMD daily and seven-day forecasts alongside CAP notices: https://www.tmd.go.th/forecast/daily · https://tmd.go.th/en/forecast/sevenday" }]), [operationalHandoff]);
+  const currentRiverGauges = useMemo(
+    () => riverGauges.filter(gauge => isCurrentGaugeReading(gauge.observedAt, rainClock)),
+    [riverGauges, rainClock],
+  );
   const activeForecast = useMemo(() => currentForecast(forecast, rainClock), [forecast, rainClock]);
   const outlook = useMemo(() => buildOutlook(activeForecast, shelters?.shelters ?? [], currentRain), [activeForecast, shelters, currentRain]);
   const showOnMap = (target: { lat: number; lon: number; amphoeTh: string | null }) => {
@@ -487,7 +492,6 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const flightStates = flights ? [...flights.airborne, ...flights.ground] : [];
 
   const allFireHotspots = [
     ...(fires?.provenance === "live" ? fires.hotspots : []),
@@ -546,6 +550,7 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
     setPendingMapFocus(false);
   }, [pendingMapFocus, view]);
   const metrics = buildExecutiveBrief({ air, dustboy, fires, twin, riverGauges, flights, rain, now: new Date(rainClock) }).metrics;
+  const currentFlights = metrics.some(metric => metric.id === "mobility" && metric.state === "current") ? flights : null;
   const deskMetric = metrics.find(m => m.id === (deskTab === "visitors" ? "mobility" : deskTab));
   const mobileMetric = metrics.find(m => m.id === (mobileTab === "flood" ? "water" : mobileTab === "visitors" ? "mobility" : mobileTab));
 
@@ -569,7 +574,7 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
         social={social}
         cctv={cctv}
         story={story}
-        flights={flights}
+        flights={currentFlights}
         scenarioId={scenarioId}
         topOrigins={visitorAnalytics?.topOrigins ?? []}
         twin={twin}
@@ -633,10 +638,10 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
           className="relative h-[60dvh] min-h-[340px] min-w-0 flex-none overflow-hidden border-r-0 sm:h-[60dvh] w-full lg:w-auto xl:h-auto xl:min-h-0 lg:flex-1"
         >
           <CNXMap
-            flights={flightStates}
+            flights={currentFlights ? [...currentFlights.airborne, ...currentFlights.ground] : null}
             heritage={heritage}
             floodCameras={floodCameras}
-            riverGauges={riverGauges}
+            riverGauges={currentRiverGauges}
             airStations={[...currentHaze.freshPcd, ...currentHaze.freshModel]}
             fireHotspots={allFireHotspots}
             floodGauges={flood?.provenance === "live" ? flood.gauges : []}
