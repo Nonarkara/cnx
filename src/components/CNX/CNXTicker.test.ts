@@ -46,7 +46,7 @@ describe("operational feed summary", () => {
       fetchedAt: now.getTime(),
       degraded,
     };
-    const { metrics } = buildExecutiveBrief({ flights, now });
+    const { metrics } = buildExecutiveBrief({ air: null, dustboy: null, fires: null, twin: null, riverGauges: [], flights, now });
     const html = renderToStaticMarkup(createElement(CnxTicker, {
       metrics, flights, fires: null, social: null, story: null, cctv: null,
     }));
