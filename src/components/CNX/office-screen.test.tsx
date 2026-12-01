@@ -10,7 +10,7 @@ let container: HTMLDivElement;
 let unmounted: boolean;
 let descriptor: PropertyDescriptor | undefined;
 function fakeLock() {
-  const lock = new EventTarget() as EventTarget & { released: boolean; release: ReturnType<typeof vi.fn> };
+  const lock = new EventTarget() as EventTarget & { released: boolean; release: () => Promise<void> };
   lock.released = false;
   lock.release = vi.fn(async () => { lock.released = true; lock.dispatchEvent(new Event("release")); });
   return lock;
