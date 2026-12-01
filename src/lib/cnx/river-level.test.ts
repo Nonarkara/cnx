@@ -784,6 +784,30 @@ describe("fetchRiverLevel — the relay tier", () => {
     } finally { clock.mockRestore(); }
   });
 
+  it("recovers from a direct 429 as soon as the next relay check sees usable data", async () => {
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    let payload: string | null = null;
+    const get = vi.fn(async () => payload);
+    relayState.fakeKV = { get, put: async () => {} };
+    const network = vi.fn(async () => new Response("rate limited", { status: 429 }));
+    globalThis.fetch = network as typeof fetch;
+    try {
+      expect((await fetchRiverLevel()).provenance).toBe("unavailable");
+      clock.mockReturnValue(start + 119_000);
+      expect((await fetchRiverLevel()).provenance).toBe("unavailable");
+      expect(get).toHaveBeenCalledTimes(1);
+      clock.mockReturnValue(start + 121_000);
+      expect((await fetchRiverLevel()).provenance).toBe("unavailable");
+      expect(get).toHaveBeenCalledTimes(2);
+      payload = relayPayload([P1]);
+      clock.mockReturnValue(start + 242_000);
+      expect((await fetchRiverLevel()).provenance).toBe("live");
+      expect(get).toHaveBeenCalledTimes(3);
+      expect(network).toHaveBeenCalledTimes(1);
+    } finally { clock.mockRestore(); }
+  });
+
   it("serves the relay's fresh copy without a single upstream call", async () => {
     const calls: string[] = [];
     relayState.fakeKV = {
