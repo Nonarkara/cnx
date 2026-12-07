@@ -55,6 +55,7 @@ import CnxExecutiveOverview from "./CNXExecutiveOverview";
 import CnxOperationalPulse from "./CNXOperationalPulse";
 import CnxMetricEvidence from "./CNXMetricEvidence";
 import CnxWatchBoard from "./CNXWatchBoard";
+import CnxDisclosure from "./CNXDisclosure";
 import CnxOutlookPanel from "./CNXOutlookPanel";
 import CnxOperationalHandoff from "./CNXOperationalHandoff";
 import CnxWaterVisionPanel from "./CNXWaterVisionPanel";
@@ -681,7 +682,10 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
           <div id="operation-evidence" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
             {deskTab === "watch" && <>
               <CnxWatchBoard metrics={metrics} firesRfd={firesRfd} aerosol={aerosol} smoke={smoke} hazeVision={hazeVision} dustboy={dustboy} weatherLayers={weatherLayers} riverGauges={riverGauges} rain={rain} outlook={outlook} onOpenMetric={openMetric}
-                afterWatch={<><CnxOutlookPanel outlook={outlook} shelters={shelters} onShowOnMap={showOnMap} /><CnxOperationalHandoff rows={operationalHandoff} onOpenMetric={openMetric} /></>} />
+                afterWatch={<><CnxDisclosure headline={t(
+                  `พยากรณ์ 48 ชม. · แบบจำลอง${outlook?.available ? ` · ฝนหนัก ${outlook.rain.length} อำเภอ · ${outlook.hasPm25 ? `ฝุ่นสูง ${outlook.air.length} อำเภอ` : "ไม่มีแบบจำลองฝุ่น"}` : " · ยังไม่มีข้อมูล"}`,
+                  `48 h model outlook${outlook?.available ? ` · Heavy rain in ${outlook.rain.length} districts · ${outlook.hasPm25 ? `Elevated PM2.5 in ${outlook.air.length}` : "PM2.5 unavailable"}` : " · Unavailable"}`,
+                )}><CnxOutlookPanel outlook={outlook} shelters={shelters} onShowOnMap={showOnMap} /></CnxDisclosure><CnxOperationalHandoff rows={operationalHandoff} onOpenMetric={openMetric} /></>} />
             </>}
             {deskMetric && <CnxMetricEvidence metric={deskMetric} />}
             {deskTab === "water" && <><CnxRainPanel rain={rain} /><div className="min-h-[350px]"><CnxRiverLevelPanel /></div><CnxWaterVisionPanel feed={waterVision} onShowOnMap={point => showOnMap({ ...point, amphoeTh: null })} /></>}
@@ -716,7 +720,10 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
         <div className="bg-[var(--bg-raised)]">
           {mobileTab === "watch" && <>
               <CnxWatchBoard metrics={metrics} firesRfd={firesRfd} aerosol={aerosol} smoke={smoke} hazeVision={hazeVision} dustboy={dustboy} weatherLayers={weatherLayers} riverGauges={riverGauges} rain={rain} outlook={outlook} onOpenMetric={openMetric}
-                afterWatch={<><CnxOutlookPanel outlook={outlook} shelters={shelters} onShowOnMap={showOnMap} /><CnxOperationalHandoff rows={operationalHandoff} onOpenMetric={openMetric} /></>} />
+                afterWatch={<><CnxDisclosure headline={t(
+                  `พยากรณ์ 48 ชม. · แบบจำลอง${outlook?.available ? ` · ฝนหนัก ${outlook.rain.length} อำเภอ · ${outlook.hasPm25 ? `ฝุ่นสูง ${outlook.air.length} อำเภอ` : "ไม่มีแบบจำลองฝุ่น"}` : " · ยังไม่มีข้อมูล"}`,
+                  `48 h model outlook${outlook?.available ? ` · Heavy rain in ${outlook.rain.length} districts · ${outlook.hasPm25 ? `Elevated PM2.5 in ${outlook.air.length}` : "PM2.5 unavailable"}` : " · Unavailable"}`,
+                )}><CnxOutlookPanel outlook={outlook} shelters={shelters} onShowOnMap={showOnMap} /></CnxDisclosure><CnxOperationalHandoff rows={operationalHandoff} onOpenMetric={openMetric} /></>} />
             </>}
           {mobileMetric && <CnxMetricEvidence metric={mobileMetric} />}
           {mobileTab === "fire" && <CnxFirePanel firms={fires} rfd={firesRfd} aerosol={aerosol} />}

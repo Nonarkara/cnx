@@ -39,6 +39,7 @@ import type { RainResponse } from "../../lib/cnx/rain";
 import type { ProvinceOutlook } from "../../lib/cnx/outlook";
 import { fetchJsonOrNull } from "../../lib/client-requests";
 import { buildWatchList, watchItemStaleAfterMs, type WatchItem, type WatchKind } from "../../lib/cnx/watch-list";
+import CnxDisclosure from "./CNXDisclosure";
 import { DataAge } from "./CNXDataAge";
 import { useLang } from "../../hooks/useLang";
 import { useOfficialWarnings } from "../../hooks/useOfficialWarnings";
@@ -285,10 +286,7 @@ export default function CnxWatchBoard({
 
       {afterWatch}
 
-      <section aria-labelledby="watch-systems">
-        <h3 id="watch-systems" className="mb-2 border-b border-[var(--line)] pb-1 text-[12px] font-bold uppercase tracking-[0.14em] text-[var(--dim)]">
-          {t(`ระบบเฝ้าระวังทั้งหมด (${board.systems.length})`, `All warning systems (${board.systems.length})`)}
-        </h3>
+      <CnxDisclosure headline={t(`ระบบเฝ้าระวังทั้งหมด (${board.systems.length})`, `All warning systems (${board.systems.length})`)}>
         <ul className="flex flex-col divide-y divide-[var(--line)] border border-[var(--line)] bg-[var(--bg)]">
           {board.systems.map((item) => (
             <li key={item.id} className={`cnx-watch-system min-w-0 p-2 ${item.kind === "official" ? `border-l-4 ${OFFICIAL_FRAME[item.level] ?? OFFICIAL_FRAME.unknown}` : ""}`}>
@@ -323,7 +321,7 @@ export default function CnxWatchBoard({
         <p className="mt-2 text-[11px] leading-snug text-[var(--dim)]">
           {t("ทุกระบบปรากฏทุกรอบ: ข้อมูลที่ไม่มีแสดงว่าไม่มีเสมอ — ไม่มีข้อมูลไม่ใช่การยืนยันความปลอดภัย", "Every system appears every cycle; a missing feed is a gap, never an all-clear.")}
         </p>
-      </section>
+      </CnxDisclosure>
     </section>
   );
 }

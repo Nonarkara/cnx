@@ -1,5 +1,7 @@
 "use client";
 
+import CnxDisclosure from "./CNXDisclosure";
+
 // Shared About/Research content — rendered both by the standalone
 // /cnx/about route (for direct links/sharing) and by CNXAboutModal
 // (the in-app pop-up opened from the top bar's Research button, so
@@ -525,20 +527,28 @@ export default function CNXAboutContent() {
       <p className="font-mono text-[11px] text-[var(--dim)]">{t(`เอกสารฉบับ v${version}`, `Document v${version}`)}</p>
 
       <WebAppSection th={th} />
-      <ColourSection th={th} />
-      <FindingsSection th={th} />
-      <WhatSection th={th} />
-      <SourcesSection th={th} />
-      <CNXDesignCredits th={th} />
-      <ThinkingSection th={th} />
-      <HonestySection th={th} />
-      <ArchitectureSection th={th} t={t} />
-      <TwinSection th={th} t={t} />
-      <StandardsSection th={th} />
-      <GovernanceSection th={th} />
-      <PartnersSection th={th} />
-      <DownloadsSection th={th} />
-      <LeadershipSection th={th} t={t} />
+      <CnxDisclosure headline={t("อ่านแผนที่และสีเตือนภัย", "Read the map and warning colours")}>
+        <ColourSection th={th} />
+        <WhatSection th={th} />
+      </CnxDisclosure>
+      <CnxDisclosure headline={t("แหล่งข้อมูล ข้อค้นพบ และข้อจำกัด", "Data sources, findings and limitations")}>
+        <FindingsSection th={th} />
+        <SourcesSection th={th} />
+        <ThinkingSection th={th} />
+        <HonestySection th={th} />
+      </CnxDisclosure>
+      <CnxDisclosure headline={t("โครงสร้างระบบและมาตรฐาน", "System architecture and standards")}>
+        <ArchitectureSection th={th} t={t} />
+        <TwinSection th={th} t={t} />
+        <StandardsSection th={th} />
+        <GovernanceSection th={th} />
+      </CnxDisclosure>
+      <CnxDisclosure headline={t("ผู้จัดทำ พันธมิตร และเอกสาร", "People, partners and documents")}>
+        <CNXDesignCredits th={th} />
+        <PartnersSection th={th} />
+        <DownloadsSection th={th} />
+        <LeadershipSection th={th} t={t} />
+      </CnxDisclosure>
 
       <footer className="border-t border-[var(--line)] py-6 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--dim)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
