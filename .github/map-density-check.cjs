@@ -49,6 +49,7 @@ async function perform(browser, mode, lang, theme, urgent=false){
     const watchSel=(width>=1280?'#operation-evidence ':'#hazard-panels ')+'.cnx-watch-board';
     const play=page.getByRole('button',{name:th?'เล่นพยากรณ์ 48 ชั่วโมง':'Play 48-hour forecast',exact:true});
     await play.waitFor({timeout:45000});
+    await page.locator('[data-surface="cnx-verdict-band"]').waitFor({timeout:45000});
     const watch=page.locator(watchSel);
     await watch.waitFor({timeout:20000});
     const official=watch.locator('section[aria-labelledby="watch-official"]');
@@ -100,6 +101,17 @@ async function perform(browser, mode, lang, theme, urgent=false){
         await tmd.locator('summary').press('Enter');
       }
       assert.equal(geometry.width,width);
+      assert.ok(geometry.control.height<=48,'Closed forecast control must fit two lines and a touch target');
+      if (!urgent) {
+        const more=watch.locator('summary').filter({hasText:th?/อีก .* ประเด็นเฝ้าระวัง/:/more watch finding/}).first();
+        if (await more.count()) {
+          const disclosure=more.locator('..');
+          assert.equal(await disclosure.getAttribute('open'),null);
+          await more.press('Enter');
+          assert.notEqual(await disclosure.getAttribute('open'),null);
+          await more.press('Enter');
+        }
+      }
       assert.deepEqual(pageErrors,[]);
     }
     if (width<1280) {
