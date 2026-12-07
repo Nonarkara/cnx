@@ -95,14 +95,16 @@ export function buildTiles(i: BriefInputs): BriefTile[] {
     i.airGround.avg === null || !isBriefObservationCurrent(i.airGround.observedAt, i.now)
       ? { key: "air", titleTh: "คุณภาพอากาศ", level: "unknown", th: "ไม่มีข้อมูลเซนเซอร์ภาคพื้นดินที่เป็นปัจจุบัน", en: "No current ground-sensor reading", source: i.airGround.source, observedAt: i.airGround.observedAt }
       : (() => {
-          const band = pm25Band(i.airGround.avg);
-          const worst = i.worstDistrict?.pm25 != null ? ` · สูงสุด อ.${i.worstDistrict.th} ${i.worstDistrict.pm25}` : "";
-          const worstEn = i.worstDistrict?.pm25 != null ? `; highest measured district ${i.worstDistrict.en} ${i.worstDistrict.pm25} µg/m³` : "";
+          const district = i.worstDistrict;
+          const worst = district?.pm25 != null && isBriefObservationCurrent(district.observedAt, i.now) ? district : null;
+          const when = worst ? new Date(worst.observedAt!).toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }) : null;
+          const worstTh = worst ? ` · สูงสุด อ.${worst.th} ${worst.pm25} มคก./ลบ.ม. (DustBoy ${when} น.)` : "";
+          const worstEn = worst ? `; highest measured district ${worst.en} ${worst.pm25} µg/m³ (DustBoy ${when} Bangkok)` : "";
           return {
             key: "air",
             titleTh: "คุณภาพอากาศ",
-            level: band.level,
-            th: `PM2.5 เฉลี่ย ${i.airGround.avg} มคก./ลบ.ม. (${band.th})${worst} · คัดกรองเบื้องต้น ไม่ใช่การประเมินสุขภาพจากค่าเฉลี่ย 24 ชม.`,
+            level: pm25Band(Math.max(i.airGround.avg, worst?.pm25 ?? 0)).level,
+            th: `PM2.5 เฉลี่ย ${i.airGround.avg} มคก./ลบ.ม.${worstTh} · คัดกรองเบื้องต้น ไม่ใช่การประเมินสุขภาพจากค่าเฉลี่ย 24 ชม.`,
             en: `Ground PM2.5 average ${i.airGround.avg} µg/m³ across ${i.airGround.stations} sensors${worstEn}; screening bands, not a verified 24-hour average`,
             source: i.airGround.source,
             observedAt: i.airGround.observedAt,
