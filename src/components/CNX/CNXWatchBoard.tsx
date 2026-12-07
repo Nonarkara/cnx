@@ -22,7 +22,6 @@
 // framed apart from the board's own model and measured rows.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Satellite } from "lucide-react";
 import type { ExecutiveMetric } from "../../lib/cnx/executive-brief";
 import type { RfdFiresResponse } from "../../lib/cnx/fire-rfd";
 import type { AerosolResponse } from "../../lib/cnx/aerosol";
@@ -87,17 +86,18 @@ function LevelChip({ level, chipTh, chipEn }: { level: string; chipTh?: string; 
 /** The official channel, framed apart from the board's own evidence. */
 function OfficialRows({ items }: { items: WatchItem[] }) {
   const { t } = useLang();
-  // A verified absence is orientation, not an active incident. Keep its
-  // source, time and qualification visible; expand the document checks.
+  // Routine CAP status keeps its clock and verification limit in the headline.
   const verifiedNone = items.length > 0 && items.every(item => item.id === "tmd-official" && item.level === "good" && item.chipEn === "None in force");
-  if (verifiedNone) return <section aria-labelledby="watch-official" data-official-state="none" className="border-l-2 border-[var(--line)] py-1 pl-2">
+  if (verifiedNone || items.every(item => item.level === "unknown")) return (
+    <section aria-labelledby="watch-official" data-official-state={verifiedNone ? "none" : "unavailable"}>
     <h3 id="watch-official" className="sr-only">{t("ประกาศทางการ", "Official warnings")}</h3>
-    {items.map(item => <div key={item.id}>
-      <p className="text-[12px] font-semibold text-[var(--ink)]">{t(item.valueTh, item.valueEn)}</p>
-      <p className="text-[12px] text-[var(--dim)]">{t("ไม่ใช่การยืนยันว่าปลอดภัย", "Not an all-clear.")}</p>
-      <DataAge observedAt={item.observedAt} source={item.source} staleAfterMs={watchItemStaleAfterMs(item)} className="mt-1 block" />
-      <details className="group text-[12px] text-[var(--ink)]">
-        <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-1 font-semibold text-[var(--cool)]"><span aria-hidden="true" className="inline-block group-open:rotate-90">▸</span>{t("รายละเอียดและพยากรณ์ TMD", "TMD details & forecasts")}</summary>
+    {items.map(item => <CnxDisclosure key={item.id} headline={<>
+      <strong className="block">{t(item.valueTh, item.valueEn)}</strong>
+      <span className="block text-xs text-[var(--dim)]">
+        {t("ไม่ใช่การยืนยันว่าปลอดภัย", "Not an all-clear.")} · <DataAge observedAt={item.observedAt} source={item.source} staleAfterMs={watchItemStaleAfterMs(item)} className="!tracking-normal" />
+      </span>
+    </>}>
+      <div className="text-xs">
         <p className="font-semibold">{t(item.systemTh, item.systemEn)}</p>
         <p className="mt-1 max-w-[65ch] leading-relaxed text-[var(--dim)]">{t(item.evidenceTh, item.evidenceEn)}</p>
         <p className="mt-1 leading-relaxed text-[var(--dim)]">{t("ประกาศ CAP ไม่แทนพยากรณ์อากาศประจำวันหรือ 7 วัน", "CAP notices do not replace the daily or seven-day weather forecast.")}</p>
@@ -105,9 +105,10 @@ function OfficialRows({ items }: { items: WatchItem[] }) {
           <a href="https://www.tmd.go.th/forecast/daily" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">{t("TMD ประจำวัน ↗", "TMD daily ↗")}</a>
           <a href="https://tmd.go.th/en/forecast/sevenday" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">{t("TMD 7 วัน ↗", "TMD seven-day ↗")}</a>
         </div>
-      </details>
-    </div>)}
-  </section>;
+      </div>
+    </CnxDisclosure>)}
+    </section>
+  );
   return (
     <section aria-labelledby="watch-official" className="flex flex-col gap-2">
       <h3 id="watch-official" className="sr-only">{t("ประกาศทางการ", "Official warnings")}</h3>
@@ -233,54 +234,44 @@ export default function CnxWatchBoard({
   // Official rows have their own frame above; "Watching now" is the board's own evidence.
   const watchNow = board.watch.filter((item) => item.kind !== "official");
 
+  const urgent = watchNow.filter(item => item.level === "critical" || item.level === "alert");
+  const monitoring = watchNow.filter(item => item.level !== "critical" && item.level !== "alert");
+  const mainFindings = urgent.length > 0 ? urgent : monitoring.slice(0, 1);
+  const otherFindings = urgent.length > 0 ? monitoring : monitoring.slice(1);
+  const finding = (item: WatchItem) => <li key={item.id}>
+    <CnxDisclosure headline={<>
+      <span className="flex flex-wrap items-baseline gap-x-1.5">
+        <strong>{t(item.systemTh, item.systemEn)}</strong>
+        <span className="text-xs text-[var(--dim)]">{t(...KIND_LABEL[item.kind])} · {t(...LEVEL_LABEL[item.level])}</span>
+      </span>
+      <span className="block max-w-[65ch]">{t(item.valueTh, item.valueEn)}</span>
+      {item.actionTh && <span className="block max-w-[65ch] text-xs font-semibold text-[var(--cool)]">{t(item.actionTh, item.actionEn)}</span>}
+    </>}>
+      <p className="max-w-[65ch] text-xs text-[var(--dim)]">{t(item.evidenceTh, item.evidenceEn)}</p>
+      <div className="flex flex-wrap items-center gap-x-3">
+        <DataAge observedAt={item.observedAt} source={item.source} staleAfterMs={watchItemStaleAfterMs(item)} className="!tracking-normal" />
+        <EvidenceButton item={item} onOpenMetric={onOpenMetric} />
+      </div>
+    </CnxDisclosure>
+  </li>;
+
   return (
-    <section lang={lang} aria-label={t("รายการเฝ้าระวังของจังหวัด", "Province watch list")} className="cnx-watch-board flex flex-col gap-3 p-2.5">
-      <header className="flex flex-wrap items-center gap-2">
-        <Satellite aria-hidden="true" className="h-4 w-4 text-[var(--cool)]" />
-        <h2 className="text-[14px] font-bold">{t("เฝ้าระวังเชียงใหม่", "What Chiang Mai must watch now")}</h2>
-        <span className="ml-auto flex items-center gap-2">
-          {board.attentionCount > 0 && (
-            <span className="flex items-center gap-1 border border-[var(--sev-watch)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--sev-watch)]">
-              <AlertTriangle aria-hidden="true" className="h-3 w-3" /> {t(`${board.attentionCount} จุดเฝ้าระวัง`, `${board.attentionCount} on watch`)}
-            </span>
-          )}
-          {board.gapCount > 0 && (
-            <span className="bg-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--dim)]" title={t("ข้อมูลที่ไม่มีจะแสดงว่าไม่มีเสมอ", "A missing feed is always shown as missing")}>
-              {t(`${board.gapCount} ระบบไม่มีข้อมูล`, `${board.gapCount} ${board.gapCount === 1 ? "system" : "systems"} without data`)}
-            </span>
-          )}
-        </span>
-      </header>
-
+    <section lang={lang} aria-label={t("รายการเฝ้าระวังของจังหวัด", "Province watch list")} className="cnx-watch-board px-2.5 pb-2">
       <OfficialRows items={official} />
-
       <section aria-labelledby="watch-now">
-        <h3 id="watch-now" className="mb-2 border-b border-[var(--line)] pb-1 text-[12px] font-bold uppercase tracking-[0.14em] text-[var(--dim)]">
-          {t("ต้องเฝ้าระวังตอนนี้", "Watching now")}
+        <h3 id="watch-now" className="flex flex-wrap items-baseline gap-x-2 pt-2 text-xs">
+          <strong>{t("ต้องเฝ้าระวังตอนนี้", "Watching now")}{watchNow.length > 0 && ` · ${watchNow.length}`}</strong>
+          {board.gapCount > 0 && <span className="text-[var(--dim)]">{t(`${board.gapCount} ระบบไม่มีข้อมูล`, `${board.gapCount} ${board.gapCount === 1 ? "system" : "systems"} without data`)}</span>}
         </h3>
         {watchNow.length === 0 ? (
-          <p className="max-w-[65ch] text-[12px] leading-relaxed text-[var(--dim)]">
-            {t("ไม่มีสัญญาณเฝ้าระวังจากข้อมูลที่วัดได้ในขณะนี้ — ไม่ใช่การยืนยันว่าทั้งจังหวัดปลอดภัย", "No current concern from measured evidence; this is not a province-wide all-clear.")}
-          </p>
+          <p className="max-w-[65ch] py-2 text-xs text-[var(--dim)]">{t("ยังไม่พบสัญญาณเฝ้าระวังจากค่าที่วัดได้", "No current concern in the measured evidence.")}</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-[var(--line)]">
-            {watchNow.map((item) => (
-              <li key={item.id} className="min-w-0 py-2 first:pt-0">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <LevelChip level={item.level} />
-                  <p className="min-w-0 text-[12px] font-semibold">{t(item.systemTh, item.systemEn)}</p>
-                  <span className="text-[11px] text-[var(--dim)]">{t(...KIND_LABEL[item.kind])}</span>
-                </div>
-                <p className="mt-1 max-w-[65ch] break-words text-[13px] text-[var(--ink)]">{t(item.valueTh, item.valueEn)}</p>
-                {item.actionTh && <p className="mt-1 max-w-[65ch] break-words text-[12px] font-semibold text-[var(--cool)]">▸ {t(item.actionTh, item.actionEn)}</p>}
-                <p className="mt-1 max-w-[65ch] break-words text-[12px] leading-relaxed text-[var(--dim)]">{t(item.evidenceTh, item.evidenceEn)}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <DataAge observedAt={item.observedAt} source={item.source} staleAfterMs={watchItemStaleAfterMs(item)} className="min-w-0 flex-1 basis-36" />
-                  <EvidenceButton item={item} onOpenMetric={onOpenMetric} />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <ul>{mainFindings.map(finding)}</ul>
+        )}
+        {otherFindings.length > 0 && (
+          <CnxDisclosure headline={t(`อีก ${otherFindings.length} ประเด็นเฝ้าระวัง`, `${otherFindings.length} more watch ${otherFindings.length === 1 ? "finding" : "findings"}`)}>
+            <ul>{otherFindings.map(finding)}</ul>
+          </CnxDisclosure>
         )}
       </section>
 
