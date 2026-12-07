@@ -1,7 +1,7 @@
-name: CNX headline render check
+name: CNX compact map render check
 on:
   push:
-    branches: [codex/governor-headlines-render-check]
+    branches: [codex/compact-map-render-check]
 permissions:
   actions: read
   contents: read
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        width: [390]
+        width: [390, 768, 1024, 1440]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,7 +31,7 @@ jobs:
           export CAPTURE_DIR="$RUNNER_TEMP/cnx-captures"
           export PREVIEW="http://127.0.0.1:3068"
           mkdir -p "$CAPTURE_DIR" "$RUNNER_TEMP/cnx-preview"
-          run_id=$(gh run list --repo Nonarkara/cnx --branch codex/governor-headlines --limit 1 --json databaseId --jq '.[0].databaseId')
+          run_id=$(gh run list --repo Nonarkara/cnx --branch codex/compact-map-controls --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run watch "$run_id" --repo Nonarkara/cnx --exit-status --interval 10
           record=$(gh api "repos/Nonarkara/cnx/actions/runs/$run_id/artifacts" --jq '.artifacts[] | select(.name|startswith("cnx-worker-")) | [.id,.name,.digest] | @tsv')
           IFS=$'\t' read -r artifact_id artifact_name digest <<< "$record"
@@ -41,7 +41,7 @@ jobs:
           unzip -p "$RUNNER_TEMP/cnx-preview/artifact.zip" cnx-worker.tgz > "$RUNNER_TEMP/cnx-preview/worker.tgz"
           cd "$RUNNER_TEMP/cnx-preview"
           tar -xzf worker.tgz
-          cp "$GITHUB_WORKSPACE/wrangler.cnx.jsonc" "$GITHUB_WORKSPACE/.github/headline-browser-check.cjs" .
+          cp "$GITHUB_WORKSPACE/wrangler.cnx.jsonc" "$GITHUB_WORKSPACE/.github/map-density-check.cjs" .
           npm install --no-audit --no-fund wrangler@4.151.3 playwright-core
           export CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
           if [ -z "$CHROME_PATH" ]; then
@@ -56,10 +56,10 @@ jobs:
             sleep 1
           done
           node -e 'const b=require(process.env.CAPTURE_DIR+"/build.json"); if(b.commit!==process.env.EXPECTED_BUILD) throw Error(b.commit)'
-          env -u GH_TOKEN node headline-browser-check.cjs
+          env -u GH_TOKEN node map-density-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: headline-render-${{ matrix.width }}
+          name: map-density-${{ matrix.width }}
           path: ${{ runner.temp }}/cnx-captures
           retention-days: 3
