@@ -39,7 +39,7 @@ it("keeps valid daily/model/detection clocks readable without falsely calling th
     await act(async () => root.render(createElement(CnxWatchBoard, { metrics: [], firesRfd: null,
       aerosol: null, smoke: null, hazeVision: null, dustboy: null, weatherLayers: null,
       riverGauges: [], rain: null, onOpenMetric: vi.fn(), now })));
-    for (const selector of ['[aria-labelledby="watch-now"]', '[aria-labelledby="watch-systems"]']) {
+    for (const selector of ['[aria-labelledby="watch-now"]', 'details:last-child']) {
       const rows = Array.from(container.querySelectorAll(`${selector} li`));
       for (const item of cases) {
         const row = rows.find(row => row.textContent?.includes(`${item.id} source`));

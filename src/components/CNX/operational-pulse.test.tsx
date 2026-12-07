@@ -5,7 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { __resetLangForTests } from "../../hooks/useLang";
 import CnxOperationalPulse from "./CNXOperationalPulse";
 
-vi.mock("../../lib/cnx/executive-brief", () => ({ buildExecutiveBrief: () => ({ metrics: [{
+vi.mock("../../hooks/useOfficialWarnings", () => ({ useOfficialWarnings: () => null }));
+vi.mock("../../lib/cnx/executive-brief", async importOriginal => ({
+  ...await importOriginal<typeof import("../../lib/cnx/executive-brief")>(),
+  buildExecutiveBrief: () => ({ cityRiver: { state: "stale", observedAt: "2026-11-29T00:00:00Z" }, districts: [], metrics: [{
   id: "water", titleTh: "ระดับน้ำ", titleEn: "Water level", value: "2.75", unit: "ม. ต่ำกว่าตลิ่ง",
   state: "current", level: "good", source: "ThaiWater · HII · CHM004", observedAt: "2026-11-30T00:00:00Z",
   contextTh: "CHM004 · เชียงดาว · P.1 ข้อมูลเก่า", contextEn: "CHM004 · Chiang Dao · P.1 stale",

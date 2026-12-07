@@ -50,6 +50,9 @@ export default function CnxOperationalPulse({ onOpenMetric, children, ...input }
   const leadDistrict = lead.id === "air" ? leadingAirDistrict(brief) : undefined;
   const cityGap = brief.cityRiver.state !== "current";
   const cityLabel = brief.cityRiver.state === "stale" ? t("P.1 ข้อมูลเก่า", "P.1 stale") : t("P.1 ไม่มีค่าปัจจุบัน", "No current P.1 reading");
+  const leadStamp = leadDistrict ? leadDistrict.observedAt : lead.observedAt;
+  const leadTime = leadStamp && Number.isFinite(Date.parse(leadStamp)) ? TIME[lang].format(Date.parse(leadStamp)) : null;
+  const leadSource = leadDistrict ? "CMU DustBoy" : lead.source;
   const leadValue = leadDistrict
     ? `${t(leadDistrict.th, leadDistrict.en)} · PM2.5 ${leadDistrict.pm25} µg/m³`
     : lead.state === "current"
@@ -64,9 +67,10 @@ export default function CnxOperationalPulse({ onOpenMetric, children, ...input }
       </li>)}
     </ul>}
     <section lang={lang} data-surface="cnx-pulse" aria-label={t("สภาพที่วัดได้ในพื้นที่", "Measured operational conditions")} className="relative z-40 flex shrink-0 items-center gap-x-2 border-b border-[var(--line)] bg-[var(--bg-raised)] px-2 sm:px-3">
-    <button type="button" onClick={() => onOpenMetric(lead.id)} className="cnx-compact-control min-w-0 max-w-[65ch] text-left text-[13px] font-semibold leading-snug hover:underline">
+    <button type="button" onClick={() => onOpenMetric(lead.id)} aria-label={`${leadValue} · ${t(lead.summaryTh, lead.summaryEn)} · ${leadSource}${leadTime ? ` · ${leadTime}` : ""}`} className="cnx-compact-control min-w-0 max-w-[65ch] text-left text-[13px] font-semibold leading-snug hover:underline">
       {leadValue}
       {lead.level !== "good" && lead.level !== "unknown" && <span className="ml-1 text-xs text-[var(--ink)]">· {lead.level === "critical" ? t("วิกฤต", "Critical") : lead.level === "alert" ? t("ตรวจเร่งด่วน", "Check urgently") : t("เฝ้าระวัง", "Watch")}</span>}
+      {leadTime && <span className="ml-1 whitespace-nowrap text-xs font-normal text-[var(--dim)]">· <time dateTime={leadStamp!}>{leadTime}</time></span>}
     </button>
     {cityGap && (lead.id !== "water" || lead.source === "ThaiWater rain gauges") && <button type="button" onClick={() => onOpenMetric("water")} className="cnx-compact-control max-w-[7.5rem] shrink-0 text-left text-xs text-[var(--dim)] hover:underline">{cityLabel}</button>}
     <details ref={evidence.ref} onToggle={evidence.onToggle} className="ml-auto shrink-0">
