@@ -129,7 +129,9 @@ async function capture(browser, width, height, lang, theme, alerts = false) {
     await page.screenshot({timeout:90000,path:out+'/expanded-'+stem+'.jpg',quality:82});
     await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
     assert.equal(await dialog.locator('details[data-print-detail]:not([open])').count(),0);
+    await page.emulateMedia({media:'print'});
     await page.pdf({path:out+'/print-'+lang+'.pdf',format:'A4'});
+    await page.emulateMedia({media:null});
     await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
     assert.equal(await dialog.locator('details[open]').count(),2);
     await dialog.getByRole('button',{name:/คัดลอกส่ง LINE|Copy Thai text/}).click();
