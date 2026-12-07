@@ -246,12 +246,10 @@ export default function CnxWatchBoard({
       </span>
       <span className="block max-w-[65ch]">{t(item.valueTh, item.valueEn)}</span>
       {item.actionTh && <span className="block max-w-[65ch] text-xs font-semibold text-[var(--cool)]">{t(item.actionTh, item.actionEn)}</span>}
+      <DataAge observedAt={item.observedAt} source={item.source} staleAfterMs={watchItemStaleAfterMs(item)} className="block !tracking-normal" />
     </>}>
       <p className="max-w-[65ch] text-xs text-[var(--dim)]">{t(item.evidenceTh, item.evidenceEn)}</p>
-      <div className="flex flex-wrap items-center gap-x-3">
-        <DataAge observedAt={item.observedAt} source={item.source} staleAfterMs={watchItemStaleAfterMs(item)} className="!tracking-normal" />
-        <EvidenceButton item={item} onOpenMetric={onOpenMetric} />
-      </div>
+      <EvidenceButton item={item} onOpenMetric={onOpenMetric} />
     </CnxDisclosure>
   </li>;
 

@@ -8,10 +8,10 @@ export default function CnxDisclosure({ headline, children, className = "", prin
   print?: boolean;
 }) {
   return (
-    <details data-print-detail={print || undefined} className={`group/disclosure border-b border-[var(--line)] ${className}`}>
+    <details data-print-detail={print || undefined} className={`border-b border-[var(--line)] [&[open]>summary>svg]:rotate-180 ${className}`}>
       <summary className="grid min-h-11 cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2 text-sm leading-snug text-[var(--ink)] [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 [overflow-wrap:anywhere]">{headline}</span>
-        <ChevronDown aria-hidden="true" className="h-4 w-4 text-[var(--dim)] group-open/disclosure:rotate-180 print:hidden" />
+        <ChevronDown aria-hidden="true" className="h-4 w-4 text-[var(--dim)] print:hidden" />
       </summary>
       <div className="pb-2">{children}</div>
     </details>
