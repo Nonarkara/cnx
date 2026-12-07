@@ -206,7 +206,7 @@ export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, air, d
         aria-modal="true"
         aria-label={t("สรุปสถานการณ์สำหรับผู้ว่าฯ", "Governor brief")}
         lang={lang}
-        className="relative my-2 w-full max-w-[1040px] border border-[var(--line)] bg-[var(--bg)] p-4 sm:my-4 sm:p-5 print:my-0 print:border-0"
+        className="relative my-2 w-full max-w-[760px] border border-[var(--line)] bg-[var(--bg)] p-4 sm:my-4 sm:p-5 print:my-0 print:max-w-none print:border-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 md:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -260,7 +260,8 @@ export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, air, d
             const district = tile.key === "air" ? brief.district : undefined;
             const cityGap = tile.key === "water" && brief.city.state !== "current";
             const asOf = district ? district.observedAt : tile.observedAt;
-            const source = district ? "CMU DustBoy ground sensors" : tile.source;
+            const source = district ? "CMU DustBoy ground sensors" : tile.key === "water" ? metric.source : tile.source;
+            const ageHours = tile.key === "fire" ? 24 : tile.key === "water" && metric.source === "ThaiWater rain gauges" ? 6 : 3;
             const action = brief.actions.find(item => item.id === tile.key);
             const headline = district
               ? t(`อ.${district.th} · PM2.5 ${district.pm25} µg/m³ · คัดกรองเบื้องต้น`, `${district.en} · PM2.5 ${district.pm25} µg/m³ · screening`)
@@ -281,7 +282,7 @@ export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, air, d
                 {cityGap && <span className="block font-semibold">{t(brief.cityTh, brief.cityEn)}</span>}
                 {(!cityGap || metric.state === "current") && <span className="block">{headline}</span>}
                 <span className="block text-xs text-[var(--dim)]">
-                  {asOf ? <DataAge observedAt={asOf} source={source} staleAfterMs={(tile.key === "fire" ? 24 : source === "ThaiWater rain gauges" ? 6 : 3) * 3600_000} className="!tracking-normal" /> : source}
+                  {asOf ? <DataAge observedAt={asOf} source={source} staleAfterMs={ageHours * 3600_000} className="!tracking-normal" /> : source}
                 </span>
                 {tile.key === "water" && forecast?.outlook === "flooding" && <span className="block font-semibold">{t("Google Flood Hub คาดระดับน้ำสูงกว่าปกติ · แบบจำลอง", "Google Flood Hub projects above-normal river water · model")}</span>}
                 {action && <span className="block text-xs">{t(action.th, action.en)}</span>}
