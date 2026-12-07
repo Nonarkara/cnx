@@ -2,6 +2,9 @@ name: CNX compact map render check
 on:
   push:
     branches: [codex/compact-map-render-check]
+concurrency:
+  group: compact-map-browser-check
+  cancel-in-progress: true
 permissions:
   actions: read
   contents: read

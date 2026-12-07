@@ -73,10 +73,20 @@ async function perform(browser, mode, lang, theme, urgent=false){
       const map=await page.locator('#cnx-operational-map').boundingBox();
       assert.ok(panel.x>=map.x && panel.x+panel.width<=map.x+map.width+1 && panel.y>=map.y && panel.y+panel.height<=control.y+1);
       expanded=panel;
+      const rain=page.locator('#cnx-forecast-details').getByRole('button',{name:th?'ฝน':'Rain',exact:true});
+      await rain.press('Enter');
+      const ramp=page.locator(controlSel).locator('span[style*="linear-gradient"]');
+      await ramp.waitFor();
+      assert.ok((await ramp.boundingBox()).width>=39, 'Rain legend gradient must be readable');
+      await rain.press('Enter');
       if (th && theme==='dark' && !urgent) await page.screenshot({path:out+'/expanded-'+stem+'.jpg',quality:78,timeout:80000});
       await range.press('Escape');
       assert.equal(await range.isVisible(),false);
       assert.equal(await details.evaluate(el=>document.activeElement===el),true);
+      await details.press('Enter');
+      await range.waitFor();
+      await page.evaluate(()=>document.dispatchEvent(new CustomEvent('cnx:exclusive-overlay',{detail:{id:'map-layers'}})));
+      assert.equal(await range.isVisible(),false);
       if (urgent) {
         const rows=await official.getByText(th?'ปฏิบัติตามประกาศในพื้นที่':'Follow the official instructions for this area',{exact:false}).all();
         assert.equal(rows.length,2);
