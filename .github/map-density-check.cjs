@@ -60,9 +60,10 @@ async function perform(browser, mode, lang, theme, urgent=false){
     const stem=[mode,width,lang,theme,urgent?'alerts':null].filter(Boolean).join('-');
     const geometry=await measure(page,controlSel,watchSel);
     await page.screenshot({path:out+'/map-'+stem+'.jpg',quality:78,timeout:80000});
-    const details=page.getByRole('button',{name:th?'รายละเอียดและชั้นพยากรณ์':'Forecast layers and details',exact:true});
+    const details=page.locator(controlSel).locator('summary[aria-controls="cnx-forecast-details"]');
     let expanded;
     if (candidate) {
+      assert.equal(await details.getAttribute('aria-label'),th?'รายละเอียดและชั้นพยากรณ์':'Forecast layers and details');
       const range=page.getByRole('slider',{name:th?'เวลาพยากรณ์':'Forecast time'});
       assert.equal(await range.isVisible(),false);
       await details.press('Enter');
