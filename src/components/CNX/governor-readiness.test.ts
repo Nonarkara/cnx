@@ -61,21 +61,28 @@ describe("governor evidence paths", () => {
       ...empty, social: null, onOpenMetric: openMetric, onOpenMap: openMap,
       onOpenBrief: vi.fn(), onOpenEmergency: vi.fn(), onOpenData: vi.fn(),
     })));
-    const cards = container.querySelectorAll("article");
-    for (const card of cards) await act(async () => (card.querySelector("button") as HTMLButtonElement).click());
+    const cards = [...container.querySelectorAll("details")].filter(details => details.querySelector(":scope > div > button"));
+    expect(cards.length).toBeGreaterThanOrEqual(4);
+    for (const card of cards.slice(0, 4)) {
+      expect(card.open).toBe(false);
+      card.open = true;
+      await act(async () => card.querySelector("button")!.click());
+    }
     expect(openMetric.mock.calls.map(call => call[0])).toEqual(["water", "air", "fire", "mobility"]);
     expect(openMap).not.toHaveBeenCalled();
   });
 
-  it("also routes priority evidence links to their own topic", async () => {
-    const openMetric = vi.fn();
-    await act(async () => root.render(createElement(CnxExecutiveOverview, {
-      ...empty, social: null, onOpenMetric: openMetric, onOpenMap: vi.fn(),
-      onOpenBrief: vi.fn(), onOpenEmergency: vi.fn(), onOpenData: vi.fn(),
-    })));
-    const buttons = Array.from(container.querySelectorAll("ol button"));
-    for (const button of buttons) await act(async () => (button as HTMLButtonElement).click());
-    expect(openMetric.mock.calls.map(call => call[0])).toEqual(["water", "air", "fire", "mobility"]);
+  it("prints all briefing evidence and restores the previous disclosure state", async () => {
+    await act(async () => root.render(createElement(CnxGovernorBrief, { ...empty, isOpen: true, onClose: vi.fn() })));
+    const rows = Array.from(container.querySelectorAll<HTMLDetailsElement>("details[data-print-detail]"));
+    expect(rows.length).toBeGreaterThan(4);
+    expect(rows.every(row => !row.open)).toBe(true);
+    rows[0].open = true;
+    window.dispatchEvent(new Event("beforeprint"));
+    expect(rows.every(row => row.open)).toBe(true);
+    window.dispatchEvent(new Event("afterprint"));
+    expect(rows[0].open).toBe(true);
+    expect(rows.slice(1).every(row => !row.open)).toBe(true);
   });
 
   it("copies a public URL even when the brief is opened on localhost", async () => {
@@ -104,9 +111,9 @@ describe("governor evidence paths", () => {
     expect(official.querySelector('a')?.href).toBe("https://www.tmd.go.th/warning");
     const sections = Array.from(container.querySelectorAll("section"));
     const evidence = container.querySelector<HTMLElement>('[aria-label="หลักฐานปัจจุบัน"]')!;
-    const checks = container.querySelector<HTMLElement>('[aria-labelledby="brief-next-checks"]')!;
-    expect(sections.indexOf(official)).toBeLessThan(sections.indexOf(checks));
-    expect(sections.indexOf(checks)).toBeLessThan(sections.indexOf(evidence));
+    expect(sections.indexOf(official)).toBeLessThan(sections.indexOf(evidence));
+    expect(official.closest("details")).toBeNull();
+    expect(official.querySelector("details")).toBeNull();
     expect(evidence.textContent).not.toContain("การบิน · ข้อมูลย้อนหลัง");
     const copy = Array.from(container.querySelectorAll("button")).find(button => button.textContent?.includes("คัดลอกส่ง LINE"))!;
     await act(async () => copy.click());

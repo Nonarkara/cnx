@@ -1,5 +1,7 @@
 "use client";
 
+import CnxDisclosure from "./CNXDisclosure";
+
 // The research tab: one preprint, shown as a PDF, with what a reader needs to
 // check it. The PDF window leads (it is the thing people came for); the
 // abstract, the four findings, the files and the citation earn the scroll.
@@ -72,13 +74,14 @@ export default function CNXResearch({ stats: s }: { stats: ResearchStats }) {
       </header>
 
       {/* The PDF window. Desktop and tablet: the browser's own viewer. Phone: the pages as images. */}
-      <section aria-label={t("บทความฉบับเต็ม", "The full paper")}>
+      <CnxDisclosure headline={t("เปิดอ่านบทความฉบับเต็ม", "Read the full paper")}>
         <div className="mb-1 hidden items-center gap-2 md:flex">
           <button type="button" aria-pressed={!asImages} onClick={() => setAsImages(false)} className={`min-h-9 border px-3 text-[12px] font-semibold ${!asImages ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]" : "border-[var(--line)]"}`}>{t("หน้าต่าง PDF", "PDF window")}</button>
           <button type="button" aria-pressed={asImages} onClick={() => setAsImages(true)} className={`min-h-9 border px-3 text-[12px] font-semibold ${asImages ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]" : "border-[var(--line)]"}`}>{t("ภาพทีละหน้า", "Page images")}</button>
         </div>
         <iframe
           title={TITLE}
+          loading="lazy"
           src={`${PDF_URL}#view=FitH&pagemode=none`}
           className={`${asImages ? "hidden" : "hidden md:block"} h-[calc(100dvh-10.5rem)] min-h-[560px] w-full border border-[var(--line)] bg-[var(--bg-surface)]`}
         />
@@ -86,7 +89,7 @@ export default function CNXResearch({ stats: s }: { stats: ResearchStats }) {
           {Array.from({ length: s.pages }, (_, i) => (
             <li key={i}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`${BASE}/pages/p${i + 1}.jpg`} alt={t(`หน้า ${i + 1} จาก ${s.pages} ของบทความ`, `Paper page ${i + 1} of ${s.pages}`)} loading={i < 2 ? "eager" : "lazy"} className="block w-full border border-[var(--line)] bg-white" />
+              <img src={`${BASE}/pages/p${i + 1}.jpg`} alt={t(`หน้า ${i + 1} จาก ${s.pages} ของบทความ`, `Paper page ${i + 1} of ${s.pages}`)} loading="lazy" className="block w-full border border-[var(--line)] bg-white" />
             </li>
           ))}
         </ol>
@@ -94,9 +97,9 @@ export default function CNXResearch({ stats: s }: { stats: ResearchStats }) {
           {t("ถ้าหน้าต่างด้านบนไม่แสดง PDF ให้", "If the window above stays blank, ")}
           <a className="font-semibold text-[var(--cool)] underline" href={PDF_URL}>{t("เปิดไฟล์โดยตรง", "open the file directly")}</a>.
         </p>
-      </section>
+      </CnxDisclosure>
 
-      <div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="mt-3 grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <section aria-labelledby="abs">
           <h2 id="abs" className="text-[16px] font-bold">{t("บทคัดย่อ", "Abstract")}</h2>
           <p lang={lang} className="mt-1 max-w-[68ch] text-[14px] leading-relaxed">{abstract}</p>

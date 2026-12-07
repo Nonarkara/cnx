@@ -224,8 +224,10 @@ body {
     display: block !important;
     overflow: visible !important;
     background: #fff !important;
+    color: var(--ink);
     padding: 0 !important;
   }
+  [data-governor-brief] :focus-visible { outline: none !important; }
   [data-governor-brief] section { break-inside: avoid; }
 }
 

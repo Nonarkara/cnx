@@ -16,7 +16,7 @@
  */
 
 /** Every exclusive overlay on the board has an id. */
-export type ExclusiveOverlayId = "verdict-panel" | "map-layers" | "map-key" | "forecast-panel" | "building-card" | "navigation-menu" | "feed-status" | "agency-notice";
+export type ExclusiveOverlayId = "verdict-panel" | "pulse-metrics" | "map-layers" | "map-key" | "forecast-panel" | "building-card" | "navigation-menu" | "feed-status" | "agency-notice";
 
 export const EXCLUSIVE_OVERLAY_EVENT = "cnx:exclusive-overlay";
 

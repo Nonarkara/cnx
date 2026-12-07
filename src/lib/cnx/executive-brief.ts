@@ -15,6 +15,8 @@ export interface ExecutiveMetric {
   /** Visible scope of the primary number; never a province-wide clearance. */
   contextTh?: string;
   contextEn?: string;
+  locationTh?: string;
+  locationEn?: string;
   value: string;
   unit: string;
   summaryTh: string;
@@ -43,6 +45,7 @@ export interface ExecutiveBrief {
   unknownCount: number;
   observedCount: number;
   measuredDistrictCount: number;
+  cityRiver: { state: ExecutiveMetric["state"]; observedAt: string | null };
 }
 export interface ExecutiveBriefInput {
   air: AirQualityResponse | null;
@@ -148,6 +151,15 @@ export function buildExecutiveBrief(input: ExecutiveBriefInput): ExecutiveBrief 
   });
   const g = gauges[0];
   const measured = input.twin?.deltas.flood.measured;
+  const cityTimes = ping.filter(station => station.code === "P.1").map(station => station.observedAt);
+  if (measured?.provenance === "live" && measured.station_code === "P.1" && finite(measured.level_msl)) {
+    cityTimes.push(measured.observed_at);
+  }
+  const cityTime = cityTimes.filter(validPast).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+  const cityRiver: ExecutiveBrief["cityRiver"] = {
+    state: cityTime === null ? "unavailable" : current(cityTime) ? "current" : "stale",
+    observedAt: cityTime,
+  };
   const fallback = !g && measured?.provenance === "live" && finite(measured.level_msl) && current(measured.observed_at) ? measured : null;
   if (g || fallback) {
     const level = g ? g.levelMsl : fallback!.level_msl;
@@ -155,14 +167,13 @@ export function buildExecutiveBrief(input: ExecutiveBriefInput): ExecutiveBrief 
     const headroom = g ? gaugeMargins(g).headroom : fallback!.headroom_m;
     const name = g ? `${g.code ?? g.nameTh}` : fallback!.station_code ?? fallback!.station_name_th;
     water.state = "current";
-    water.contextTh = g ? `${name} · ${g.nameTh}` : name;
-    water.contextEn = g ? `${name} · ${g.nameEn || g.nameTh}` : name;
-    const cityGauge = ping.find(station => station.code === "P.1");
-    const cityNotCurrent = name !== "P.1" && cityGauge && !current(cityGauge.observedAt);
-    const cityStale = cityNotCurrent && validPast(cityGauge.observedAt);
+    water.locationTh = water.contextTh = g ? `${name} · ${g.nameTh}` : name;
+    water.locationEn = water.contextEn = g ? `${name} · ${g.nameEn || g.nameTh}` : name;
+    const cityNotCurrent = cityRiver.state !== "current";
+    const cityStale = cityRiver.state === "stale";
     if (cityNotCurrent) {
-      water.contextTh += cityStale ? " · P.1 ข้อมูลเก่า" : " · P.1 เวลาไม่ยืนยัน";
-      water.contextEn += cityStale ? " · P.1 stale" : " · P.1 time unverified";
+      water.contextTh += cityStale ? " · P.1 ข้อมูลเก่า" : " · P.1 ไม่มีค่าปัจจุบัน";
+      water.contextEn += cityStale ? " · P.1 stale" : " · P.1 no current reading";
     }
     if (finite(bank)) {
       water.value = Math.abs(bank).toFixed(2);
@@ -191,8 +202,8 @@ export function buildExecutiveBrief(input: ExecutiveBriefInput): ExecutiveBrief 
     water.summaryTh = `${name}: ${relationTh}${criticalTh} · ระดับน้ำ ${level.toFixed(2)} ม. รทก.${referenceTh} · ไม่ครอบคลุมทั้งจังหวัด`;
     water.summaryEn = `${name}: ${relationEn}${criticalEn}; measured level ${level.toFixed(2)} m MSL${referenceEn}; does not establish province-wide conditions`;
     if (cityNotCurrent) {
-      water.summaryTh += " · ค่า P.1 เก่าหรือเวลาไม่ถูกต้อง ยังยืนยันสภาพแม่น้ำในเมืองไม่ได้";
-      water.summaryEn += `; P.1 reading is ${cityStale ? "stale" : "undated or future-dated"}; city river conditions remain unverified`;
+      water.summaryTh += " · ยังยืนยันสภาพแม่น้ำในเมืองไม่ได้จากสถานี P.1";
+      water.summaryEn += `; P.1 reading is ${cityStale ? "stale" : "unavailable or time unverified"}; city river conditions remain unverified`;
     }
     water.actionTh = water.level === "critical" || water.level === "alert" ? "ตรวจสอบพื้นที่รอบสถานีและประกาศทางการ พร้อมยืนยันผู้รับผิดชอบ" : "ติดตามสถานีและประกาศทางการ พร้อมตรวจสอบพื้นที่ที่ไม่มีข้อมูล";
     water.actionEn = water.level === "critical" || water.level === "alert" ? "Check locations around the gauge and official notices; confirm the duty contact" : "Monitor the gauge and official notices; check unmeasured areas";
@@ -226,7 +237,8 @@ export function buildExecutiveBrief(input: ExecutiveBriefInput): ExecutiveBrief 
     }
     if (rainLeads) {
       water.titleTh = "ฝน/น้ำ"; water.titleEn = "Rain / Water";
-      water.contextTh = wet.th; water.contextEn = wet.en;
+      water.locationTh = water.contextTh = wet.th;
+      water.locationEn = water.contextEn = wet.en;
       water.value = String(wet.max); water.unit = "มม. / 24 ชม. (สูงสุด)";
       water.observedAt = rain.wettest?.observedAt ?? null;
       water.source = "ThaiWater rain gauges";
@@ -274,9 +286,22 @@ export function buildExecutiveBrief(input: ExecutiveBriefInput): ExecutiveBrief 
   const unknownCount = metrics.filter(m => m.level === "unknown").length;
   const lead = attention[0];
   return {
-    metrics, districts, attentionCount: attention.length, unknownCount,
+    metrics, districts, cityRiver, attentionCount: attention.length, unknownCount,
     observedCount: metrics.filter(m => m.state === "current").length, measuredDistrictCount: districts.length,
     headlineTh: lead ? `${lead.titleTh}: ${lead.actionTh}` : unknownCount ? "ข้อมูลยังไม่ครบ · ตรวจสอบหลักฐานล่าสุดก่อนตัดสินใจ" : "ติดตามพื้นที่ที่วัดได้ต่อเนื่อง · ยังไม่ใช่การยืนยันว่าทั้งจังหวัดปลอดภัย",
     headlineEn: lead ? `${lead.titleEn}: ${lead.actionEn}` : unknownCount ? "Evidence gaps remain; verify current sources before deciding" : "Continue monitoring measured locations; this is not a province-wide all-clear",
   };
+}
+
+/** The district owns its value and timestamp. A provincial mean can't stand in for it. */
+export function leadingAirDistrict(brief: ExecutiveBrief): ExecutiveDistrict | undefined {
+  const district = brief.districts[0];
+  const air = brief.metrics.find(metric => metric.id === "air");
+  return district && district.level !== "good" && district.pm25 >= Number(air?.value) ? district : undefined;
+}
+
+export function priorityMetrics(brief: ExecutiveBrief): ExecutiveMetric[] {
+  const priority = (metric: ExecutiveMetric) => metric.level === "unknown"
+    || (metric.id === "water" && brief.cityRiver.state !== "current" && metric.level === "good") ? 0.5 : rank[metric.level];
+  return brief.metrics.toSorted((a, b) => priority(b) - priority(a));
 }

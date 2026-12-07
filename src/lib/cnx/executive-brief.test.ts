@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildExecutiveBrief, type ExecutiveBriefInput } from "./executive-brief";
+import { buildExecutiveBrief, leadingAirDistrict, priorityMetrics, type ExecutiveBriefInput } from "./executive-brief";
 import type { DustboyResponse, DustboyStation } from "./dustboy";
 import type { RiverGauge } from "./river-level";
 import type { CnxTwinResponse } from "./twin";
@@ -33,6 +33,17 @@ describe("executive evidence overview", () => {
     expect(result.contextTh).toContain("P.1 ข้อมูลเก่า");
     expect(result.summaryEn).toContain("P.1 reading is stale");
     expect(result.summaryEn).toContain("city river conditions remain unverified");
+  });
+
+  it("keeps an absent city reading and elevated district separate from current regional readings", () => {
+    const brief = buildExecutiveBrief({
+      ...base,
+      riverGauges: [gauge({ code: "CHM004", nameTh: "เชียงดาว", nameEn: "Chiang Dao" })],
+      dustboy: dust([sensor({ district: "ฝาง", pm25: 47 }), sensor({ district: "เมือง", pm25: 9 })]),
+    });
+    expect(brief.cityRiver).toEqual({ state: "unavailable", observedAt: null });
+    expect(leadingAirDistrict(brief)).toMatchObject({ en: "Fang", pm25: 47, observedAt: stamp });
+    expect(priorityMetrics(brief).slice(0, 2).map(item => item.id)).toEqual(["air", "water"]);
   });
 
   it("re-ages the upstream fallback to unknown rather than keeping its below-bank number", () => {

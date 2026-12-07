@@ -52,7 +52,7 @@ it.each([false, true])("keeps camera sources available on demand, desktop=%s", a
   await act(async () => root.render(<CnxApp />));
   if (!desktop) await act(async () => { const select = container.querySelector<HTMLSelectElement>("#hazard-panels select")!; select.value = "flood"; select.dispatchEvent(new Event("change", { bubbles: true })); });
   const host = desktop ? container.querySelector('[aria-label="Measured operational conditions"]')! : container.querySelector('#hazard-panels')!;
-  const details = host.querySelector('details')!;
+  const details = [...host.querySelectorAll("details")].find(item => item.querySelector(":scope > summary")?.textContent?.startsWith("CCTV"))!;
   expect(host.querySelector('[aria-label="CNX CCTV — all real cameras"]')).toBeNull();
   await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); });
   expect(host.querySelector('[aria-label="CNX CCTV — all real cameras"]')).not.toBeNull();
