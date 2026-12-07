@@ -98,13 +98,12 @@ describe("official TMD row on the watch board", () => {
     expect(frame.querySelector(".sev-fill-good")).toBeNull();
   });
 
-  it("keeps verified absence, its source clock and the not-all-clear qualification outside the optional detail", async () => {
+  it("keeps verified absence, its source clock and the not-all-clear qualification in the closed headline", async () => {
     serve(FEED_LIVE([]));
     const frame = officialFrame(await render("en"));
     const details = frame.querySelector("details")!;
     expect(details.open).toBe(false);
-    const orientation = frame.cloneNode(true) as HTMLElement;
-    orientation.querySelector("details")?.remove();
+    const orientation = details.querySelector("summary")!;
     expect(orientation.textContent).toContain("No TMD warning in force for Chiang Mai");
     expect(orientation.textContent).toContain("Not an all-clear");
     expect(orientation.querySelector("time")).not.toBeNull();

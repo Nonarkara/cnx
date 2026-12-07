@@ -708,14 +708,14 @@ function CnxShell({ scenarioId }: { scenarioId: string | null }) {
         aria-label={t("แผงข้อมูล", "Mobile panels")}
         className="flex flex-col border-t border-[var(--line)] bg-[var(--bg-raised)] xl:hidden"
       >
-        <div className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-[var(--line)] px-3 text-[12px] font-semibold">
-          <label htmlFor="cnx-evidence-topic">{t("ตรวจสอบ", "Inspect")}</label>
-          <select id="cnx-evidence-topic" aria-label={t("เลือกแผงข้อมูล", "Choose evidence panel")} value={mobileTab} onChange={event => { const topic = event.target.value as typeof mobileTab; chooseEvidence(topic === "flood" ? "water" : topic); }} className="min-h-11 max-w-full border-0 bg-[var(--bg-raised)] text-[14px] text-[var(--ink)]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] px-2.5 text-xs font-semibold">
+          <label htmlFor="cnx-evidence-topic" className="sr-only">{t("ตรวจสอบ", "Inspect")}</label>
+          <select id="cnx-evidence-topic" aria-label={t("เลือกแผงข้อมูล", "Choose evidence panel")} value={mobileTab} onChange={event => { const topic = event.target.value as typeof mobileTab; chooseEvidence(topic === "flood" ? "water" : topic); }} className="min-h-11 min-w-0 max-w-full border-0 bg-[var(--bg-raised)] text-sm text-[var(--ink)] [field-sizing:content]">
             {([
               ["watch", "เฝ้าระวัง", "Province watch"], ["flood", "น้ำและฝน", "Water & rain"], ["air", "อากาศ", "Air quality"], ["fire", "ไฟป่า", "Fires"], ["visitors", "การบิน", "Aviation"], ["model", "พยากรณ์และอ่างเก็บน้ำ", "Forecasts & reservoirs"], ["cameras", "กล้อง", "Cameras"], ["social", "ข่าว", "News"], ["data", "ข้อมูล", "Data"], ["ask", "ค้นหา", "Search"],
             ] as const).map(([id, th, en]) => <option key={id} value={id}>{t(th, en)}</option>)}
           </select>
-          <button type="button" aria-label={t("กลับไปแผนที่", "Return to map")} onClick={returnToMap} className="ml-auto flex min-h-11 items-center px-2 text-[13px] text-[var(--cool)]">↑ {t("แผนที่", "Map")}</button>
+          <button type="button" aria-label={t("กลับไปแผนที่", "Return to map")} onClick={returnToMap} className="flex min-h-11 shrink-0 items-center px-2 text-[13px] text-[var(--cool)]">↑ {t("แผนที่", "Map")}</button>
         </div>
         <div className="bg-[var(--bg-raised)]">
           {mobileTab === "watch" && <>
