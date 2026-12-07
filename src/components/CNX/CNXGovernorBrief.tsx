@@ -172,18 +172,19 @@ export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, air, d
       waterTile.en = `${cityEn} · ${waterTile.en}`;
     }
     const checks = executive.metrics.filter((m) => m.level !== "good" || (m.id === "water" && city.state !== "current"));
-    const actions = [
-      ...checks.map((metric) => ({ id: metric.id, th: metric.id === "water" && city.state !== "current" ? "ติดต่อชลประทานเพื่อยืนยันค่าที่สถานี P.1" : metric.actionTh, en: metric.id === "water" && city.state !== "current" ? "Confirm P.1 with irrigation staff" : metric.actionEn })),
+    const concerns = checks.map((metric) => ({ id: metric.id, th: metric.id === "water" && city.state !== "current" ? "ติดต่อชลประทานเพื่อยืนยันค่าที่สถานี P.1" : metric.actionTh, en: metric.id === "water" && city.state !== "current" ? "Confirm P.1 with irrigation staff" : metric.actionEn }));
+    const forecastChecks = [
       ...(outlook?.rain[0] ? [{ id: "forecast-rain", th: `48 ชม. ฝน (แบบจำลอง): ${rainActionTh(outlook.rain[0])}`, en: `48 h rain (model): ${rainActionEn(outlook.rain[0])}` }] : []),
       ...(outlook?.air[0] ? [{ id: "forecast-air", th: `48 ชม. ฝุ่น (แบบจำลอง): ${airActionTh(outlook.air[0])}`, en: `48 h air (model): ${airActionEn(outlook.air[0])}` }] : []),
     ];
+    const actions = [...concerns, ...forecastChecks];
     const official = officialWatchItems(officialWarnings, now);
     const officialText = official.map(item => [item.valueTh, item.evidenceTh, item.actionTh,
       `${item.source}${item.observedAt ? ` · ตรวจเมื่อ ${new Date(item.observedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}` : " · ยังยืนยันเวลาตรวจไม่ได้"}`,
       item.evidenceUrl,
     ].filter(Boolean).join("\n")).join("\n");
     const [heading, ...body] = lineText(tiles, districts, now, url, actions.map(action => action.th)).split("\n");
-    return { now, tiles, districts, actions, official, district, city, cityTh, cityEn, executive, currentFloodForecast: currentFloodHub(floodhub, now), text: [heading, "ประกาศทางการ · กรมอุตุนิยมวิทยา", officialText, ...body, ...(operationalNotes.length ? ["หลักฐานปฏิบัติการเพิ่มเติม:", ...operationalNotes.map(note => `• ${note.th}`)] : [])].join("\n") };
+    return { now, tiles, districts, actions, official, district, city, cityTh, cityEn, executive, forecastChecks, currentFloodForecast: currentFloodHub(floodhub, now), text: [heading, "ประกาศทางการ · กรมอุตุนิยมวิทยา", officialText, ...body, ...(operationalNotes.length ? ["หลักฐานปฏิบัติการเพิ่มเติม:", ...operationalNotes.map(note => `• ${note.th}`)] : [])].join("\n") };
   }, [air, dustboy, fires, twin, riverGauges, flights, rain, outlook, arrivals, floodhub, burn, clock, isOpen, operationalNotes, officialWarnings]);
 
   if (!isOpen) return null;
@@ -265,7 +266,7 @@ export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, air, d
               ? t(`อ.${district.th} · PM2.5 ${district.pm25} µg/m³ · คัดกรองเบื้องต้น`, `${district.en} · PM2.5 ${district.pm25} µg/m³ · screening`)
               : tile.key === "water"
                 ? metric.state === "current"
-                  ? `${t(metric.contextTh ?? "", metric.contextEn ?? "")} · ${metric.value} ${metricUnit(metric.unit, lang)}`
+                  ? `${t(metric.locationTh ?? "", metric.locationEn ?? "")} · ${metric.value} ${metricUnit(metric.unit, lang)}`
                   : t(metric.summaryTh, metric.summaryEn)
                 : tile.key === "air" && metric.state === "current"
                   ? t(`PM2.5 เฉลี่ยจากสถานี ${metric.value} µg/m³ · คัดกรองเบื้องต้น`, `Station mean PM2.5 ${metric.value} µg/m³ · screening`)
@@ -301,9 +302,20 @@ export default function CnxGovernorBrief({ isOpen, onClose, onOpenMetric, air, d
             );
           })}
         </section>
-        {brief.actions.some(action => action.id.startsWith("forecast-")) && <ol className="border-b border-[var(--line)] py-2 text-sm">
-          {brief.actions.filter(action => action.id.startsWith("forecast-")).map(action => <li key={action.id}>{t(action.th, action.en)}</li>)}
-        </ol>}
+        {brief.forecastChecks.length > 0 && <CnxDisclosure print headline={<>
+          <strong className="block">{t("พยากรณ์ 48 ชม. · แบบจำลอง", "48 h model outlook")}</strong>
+          {outlook?.rain[0] && <span className="block">{t(
+            `ฝนหนัก · อ.${outlook.rain[0].district.nameTh}`,
+            `Heavy rain · ${outlook.rain[0].district.nameEn}`,
+          )}</span>}
+          {outlook?.air[0] && <span className="block">{t(
+            `PM2.5 สูง · อ.${outlook.air[0].district.nameTh}`,
+            `Elevated PM2.5 · ${outlook.air[0].district.nameEn}`,
+          )}</span>}
+        </>}>
+          <ol className="space-y-1 text-sm">{brief.forecastChecks.map(action => <li key={action.id}>{t(action.th, action.en)}</li>)}</ol>
+        </CnxDisclosure>}
+
 
         <CnxDisclosure print headline={t("อำเภอที่มีหลักฐานสำหรับติดตาม", "Districts with evidence to follow")}>
           <p className="max-w-[65ch] text-[11px] text-[var(--dim)]">

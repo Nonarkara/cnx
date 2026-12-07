@@ -15,6 +15,8 @@ export interface ExecutiveMetric {
   /** Visible scope of the primary number; never a province-wide clearance. */
   contextTh?: string;
   contextEn?: string;
+  locationTh?: string;
+  locationEn?: string;
   value: string;
   unit: string;
   summaryTh: string;
@@ -165,8 +167,8 @@ export function buildExecutiveBrief(input: ExecutiveBriefInput): ExecutiveBrief 
     const headroom = g ? gaugeMargins(g).headroom : fallback!.headroom_m;
     const name = g ? `${g.code ?? g.nameTh}` : fallback!.station_code ?? fallback!.station_name_th;
     water.state = "current";
-    water.contextTh = g ? `${name} · ${g.nameTh}` : name;
-    water.contextEn = g ? `${name} · ${g.nameEn || g.nameTh}` : name;
+    water.locationTh = water.contextTh = g ? `${name} · ${g.nameTh}` : name;
+    water.locationEn = water.contextEn = g ? `${name} · ${g.nameEn || g.nameTh}` : name;
     const cityNotCurrent = cityRiver.state !== "current";
     const cityStale = cityRiver.state === "stale";
     if (cityNotCurrent) {
@@ -235,7 +237,8 @@ export function buildExecutiveBrief(input: ExecutiveBriefInput): ExecutiveBrief 
     }
     if (rainLeads) {
       water.titleTh = "ฝน/น้ำ"; water.titleEn = "Rain / Water";
-      water.contextTh = wet.th; water.contextEn = wet.en;
+      water.locationTh = water.contextTh = wet.th;
+      water.locationEn = water.contextEn = wet.en;
       water.value = String(wet.max); water.unit = "มม. / 24 ชม. (สูงสุด)";
       water.observedAt = rain.wettest?.observedAt ?? null;
       water.source = "ThaiWater rain gauges";
@@ -299,6 +302,6 @@ export function leadingAirDistrict(brief: ExecutiveBrief): ExecutiveDistrict | u
 
 export function priorityMetrics(brief: ExecutiveBrief): ExecutiveMetric[] {
   const priority = (metric: ExecutiveMetric) => metric.level === "unknown"
-    || (metric.id === "water" && brief.cityRiver.state !== "current" && metric.level === "good") ? 1.5 : rank[metric.level];
+    || (metric.id === "water" && brief.cityRiver.state !== "current" && metric.level === "good") ? 0.5 : rank[metric.level];
   return brief.metrics.toSorted((a, b) => priority(b) - priority(a));
 }

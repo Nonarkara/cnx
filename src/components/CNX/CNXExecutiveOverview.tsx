@@ -63,12 +63,18 @@ function Metric({ metric, district, cityGap, onOpen }: {
   const observedAt = district ? district.observedAt : metric.observedAt;
   const date = sourceTime(observedAt, lang);
   const source = district ? "CMU DustBoy ground sensors" : metric.source;
+  const urgency = {
+    watch: t("เฝ้าระวัง", "Watch"),
+    alert: t("ตรวจเร่งด่วน", "Check urgently"),
+    critical: t("วิกฤต", "Critical"),
+  };
+  const warning = metric.level === "watch" || metric.level === "alert" || metric.level === "critical" ? urgency[metric.level] : null;
   const value = district
     ? `${t(district.th, district.en)} · PM2.5 ${district.pm25} µg/m³`
-    : metric.state === "current" ? `${t(metric.contextTh ?? "", metric.contextEn ?? "")} ${metric.value} ${metricUnit(metric.unit, lang)}`.trim()
+    : metric.state === "current" ? `${t(metric.locationTh ?? "", metric.locationEn ?? "")} ${metric.value} ${metricUnit(metric.unit, lang)}`.trim()
       : t(metric.summaryTh, metric.summaryEn);
   return <CnxDisclosure headline={<>
-    <span className="flex items-start gap-2 font-semibold"><Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cool)]" />{t(metric.titleTh, metric.titleEn)} · {value}</span>
+    <span className="flex items-start gap-2 font-semibold"><Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cool)]" />{t(metric.titleTh, metric.titleEn)} · {value}{warning && ` · ${warning}`}</span>
     {cityGap && <span className="block font-semibold">{cityGap}</span>}
     <span className="block text-xs text-[var(--dim)]">{source} · {date ? <time dateTime={observedAt!}>{date}</time> : t("ยังยืนยันเวลาสังเกตไม่ได้", "Observation time unverified")}</span>
     <span className="block text-xs">{t(metric.actionTh, metric.actionEn)}</span>
@@ -110,7 +116,7 @@ export default function CNXExecutiveOverview({ air, dustboy, fires, twin, riverG
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] sm:text-[14px]">
         <span className="inline-flex items-center gap-2"><Check aria-hidden="true" className="h-4 w-4 text-[var(--cool)]" />{t(`${brief.observedCount} ด้านมีหลักฐานในกรอบเวลา`, `${brief.observedCount} ${brief.observedCount === 1 ? "area has" : "areas have"} evidence within the time window`)}</span>
-        <span className="inline-flex items-center gap-2 text-[var(--dim)]"><Radio aria-hidden="true" className="h-4 w-4" />{t(`${brief.unknownCount} ด้านยังประเมินระดับไม่ได้`, `${brief.unknownCount} ${brief.unknownCount === 1 ? "area" : "areas"} not yet assessable`)}</span>
+        {brief.unknownCount > 0 && <span className="inline-flex items-center gap-2 text-[var(--dim)]"><Radio aria-hidden="true" className="h-4 w-4" />{t(`${brief.unknownCount} ด้านยังประเมินระดับไม่ได้`, `${brief.unknownCount} ${brief.unknownCount === 1 ? "area" : "areas"} not yet assessable`)}</span>}
         {brief.attentionCount > 0 && <span className="text-[var(--ink)]">{t(`${brief.attentionCount} ด้านควรติดตามเป็นพิเศษ`, `${brief.attentionCount} ${brief.attentionCount === 1 ? "area needs" : "areas need"} close attention`)}</span>}
       </div>
 

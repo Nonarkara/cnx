@@ -276,7 +276,9 @@ export function VerdictBand({ twin, onOpenEmergency, now = Date.now() }: { twin:
         <span className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-[0.18em]">
           {current ? t(...CHIP_LABEL[v.level]) : v.level === "safe" ? t("ยืนยันหลักฐานใหม่", "VERIFY CURRENT EVIDENCE") : t(`ผลเดิม · ${CHIP_LABEL[v.level][0]}`, `PREVIOUS · ${CHIP_LABEL[v.level][1]}`)}
         </span>
-        <span title={provenance} className="sr-only">{provenance}</span>
+        {current && v.data_provenance !== "live" && <span title={provenance} className="text-[11px]">
+          {v.data_provenance === "mixed" ? t("ข้อมูลผสม", "Mixed evidence") : t("ข้อมูลไม่ครบ", "Evidence incomplete")}
+        </span>}
       </span>
       <p data-verdict-summary className="inline font-semibold">{current ? (modelSummary ?? fullHeadline) : t("ผลประเมินเก่าแล้ว — ตรวจค่าปัจจุบันและประกาศทางการก่อนตัดสินใจ", "Assessment expired — verify current readings and official notices before deciding")}</p>
       </div>

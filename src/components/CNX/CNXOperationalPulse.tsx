@@ -50,7 +50,7 @@ export default function CnxOperationalPulse({ onOpenMetric, children, ...input }
   const leadDistrict = lead.id === "air" ? leadingAirDistrict(brief) : undefined;
   const cityGap = brief.cityRiver.state !== "current";
   const cityLabel = brief.cityRiver.state === "stale" ? t("P.1 ข้อมูลเก่า", "P.1 stale") : t("P.1 ไม่มีค่าปัจจุบัน", "No current P.1 reading");
-  const leadStamp = leadDistrict ? leadDistrict.observedAt : lead.observedAt;
+  const leadStamp = leadDistrict ? leadDistrict.observedAt : lead.state === "current" ? lead.observedAt : null;
   const leadTime = leadStamp && Number.isFinite(Date.parse(leadStamp)) ? TIME[lang].format(Date.parse(leadStamp)) : null;
   const leadSource = leadDistrict ? "CMU DustBoy" : lead.source;
   const leadValue = leadDistrict
