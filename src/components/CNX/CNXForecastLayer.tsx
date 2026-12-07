@@ -419,7 +419,7 @@ export default function CNXForecastLayer({ map, mapReady, styleKey, forecast, to
         data-cnx-map-ui
         data-surface="cnx-forecast-control"
         aria-label={tr("พยากรณ์ลม ฝน และฝุ่น 48 ชั่วโมง", "48-hour wind, rain and PM2.5 forecast")}
-        className="absolute bottom-8 left-1/2 z-10 w-fit max-w-[calc(100%-1rem)] -translate-x-1/2 border border-[var(--line)] bg-[var(--bg-raised)] text-[var(--ink)]"
+        className="absolute bottom-8 left-1/2 z-10 w-max max-w-[calc(100%-1rem)] -translate-x-1/2 border border-[var(--line)] bg-[var(--bg-raised)] text-[var(--ink)]"
       >
         {!field ? (
           forecast ? (
@@ -452,7 +452,7 @@ export default function CNXForecastLayer({ map, mapReady, styleKey, forecast, to
                   {new Intl.DateTimeFormat(lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" }).format(new Date(t * 1000))}
                 </time>
                 <span className="block text-[var(--dim)]" title={tr("แบบจำลอง ไม่ใช่ค่าวัด", "Model, not a measurement")}>
-                  {tr("แบบจำลอง", "Model")} · {windOn ? level === "10m" ? tr("ลม 10 ม.", "Wind 10 m") : tr("ลม 850 hPa", "Wind 850 hPa") : tr("ปิดลม", "Wind off")}{overlay !== "none" ? ` · ${overlay === "rain" ? tr("ฝน", "Rain") : "PM2.5"}` : ""}
+                  {tr("แบบจำลอง", "Model")} · {windOn ? level === "10m" ? tr("ลม 10 ม.", "Wind 10 m") : tr("ลม 850 hPa", "Wind 850 hPa") : tr("ปิดลม", "Wind off")}{overlay !== "none" ? ` · ${overlay === "rain" ? tr("ฝน", "Rain") : "PM2.5"}` : ""}
                 </span>
               </div>
               <details ref={inspector.ref} onToggle={inspector.onToggle} className="shrink-0">
