@@ -1,0 +1,60 @@
+name: CNX headline render check
+on:
+  push:
+    branches: [codex/governor-headlines-render-check]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [390, 768, 1024, 1440]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.2"
+      - name: Start the verified CNX artifact and capture the real page
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_WIDTH: ${{ matrix.width }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          export CAPTURE_DIR="$RUNNER_TEMP/cnx-captures"
+          export PREVIEW="http://127.0.0.1:3068"
+          mkdir -p "$CAPTURE_DIR" "$RUNNER_TEMP/cnx-preview"
+          gh api repos/Nonarkara/cnx/actions/artifacts/16067885885/zip > "$RUNNER_TEMP/cnx-preview/artifact.zip"
+          unzip -p "$RUNNER_TEMP/cnx-preview/artifact.zip" cnx-worker.tgz > "$RUNNER_TEMP/cnx-preview/worker.tgz"
+          cd "$RUNNER_TEMP/cnx-preview"
+          echo 'a1a9b1b60c2d1ef19dabbed9812ab381d97e86ce24e137b325e3b9c1e40229b9  worker.tgz' | sha256sum -c
+          tar -xzf worker.tgz
+          cp "$GITHUB_WORKSPACE/wrangler.cnx.jsonc" "$GITHUB_WORKSPACE/.github/headline-browser-check.cjs" .
+          npm install --no-audit --no-fund wrangler@4.151.3 playwright-core
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$CHROME_PATH" ]; then
+            npx playwright-core install chromium
+            unset CHROME_PATH
+          fi
+          env -u GH_TOKEN node node_modules/wrangler/bin/wrangler.js dev -c wrangler.cnx.jsonc --local --ip 127.0.0.1 --port 3068 > "$CAPTURE_DIR/worker.log" 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..40}; do
+            if curl -fsS --max-time 2 "$PREVIEW/api/cnx/build" > "$CAPTURE_DIR/build.json" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          node -e 'const b=require(process.env.CAPTURE_DIR+"/build.json"); if(b.commit!=="8d088efc24d27fa862a62862265e0768925dcf91") throw Error(b.commit)'
+          env -u GH_TOKEN node headline-browser-check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: headline-render-${{ matrix.width }}
+          path: ${{ runner.temp }}/cnx-captures
+          retention-days: 3
