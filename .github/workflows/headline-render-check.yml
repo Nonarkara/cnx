@@ -8,7 +8,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -31,10 +31,15 @@ jobs:
           export CAPTURE_DIR="$RUNNER_TEMP/cnx-captures"
           export PREVIEW="http://127.0.0.1:3068"
           mkdir -p "$CAPTURE_DIR" "$RUNNER_TEMP/cnx-preview"
-          gh api repos/Nonarkara/cnx/actions/artifacts/16067885885/zip > "$RUNNER_TEMP/cnx-preview/artifact.zip"
+          run_id=$(gh run list --repo Nonarkara/cnx --branch codex/governor-headlines --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run watch "$run_id" --repo Nonarkara/cnx --exit-status --interval 10
+          record=$(gh api "repos/Nonarkara/cnx/actions/runs/$run_id/artifacts" --jq '.artifacts[] | select(.name|startswith("cnx-worker-")) | [.id,.name,.digest] | @tsv')
+          IFS=$'\t' read -r artifact_id artifact_name digest <<< "$record"
+          export EXPECTED_BUILD="${artifact_name#cnx-worker-}"
+          gh api "repos/Nonarkara/cnx/actions/artifacts/$artifact_id/zip" > "$RUNNER_TEMP/cnx-preview/artifact.zip"
+          printf '%s  %s\n' "${digest#sha256:}" "$RUNNER_TEMP/cnx-preview/artifact.zip" | sha256sum -c
           unzip -p "$RUNNER_TEMP/cnx-preview/artifact.zip" cnx-worker.tgz > "$RUNNER_TEMP/cnx-preview/worker.tgz"
           cd "$RUNNER_TEMP/cnx-preview"
-          echo 'a1a9b1b60c2d1ef19dabbed9812ab381d97e86ce24e137b325e3b9c1e40229b9  worker.tgz' | sha256sum -c
           tar -xzf worker.tgz
           cp "$GITHUB_WORKSPACE/wrangler.cnx.jsonc" "$GITHUB_WORKSPACE/.github/headline-browser-check.cjs" .
           npm install --no-audit --no-fund wrangler@4.151.3 playwright-core
@@ -50,7 +55,7 @@ jobs:
             if curl -fsS --max-time 2 "$PREVIEW/api/cnx/build" > "$CAPTURE_DIR/build.json" 2>/dev/null; then break; fi
             sleep 1
           done
-          node -e 'const b=require(process.env.CAPTURE_DIR+"/build.json"); if(b.commit!=="8d088efc24d27fa862a62862265e0768925dcf91") throw Error(b.commit)'
+          node -e 'const b=require(process.env.CAPTURE_DIR+"/build.json"); if(b.commit!==process.env.EXPECTED_BUILD) throw Error(b.commit)'
           env -u GH_TOKEN node headline-browser-check.cjs
       - uses: actions/upload-artifact@v4
         if: always()

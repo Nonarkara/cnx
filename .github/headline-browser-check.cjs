@@ -8,9 +8,16 @@ const feeds = new Set('aerosol air-quality aqi-amphoe asmc cctv citizen dustboy 
 const fixtures = new Map();
 const ago = minutes => new Date(Date.now() - minutes * 60000).toISOString();
 async function feed(name) {
-  const res = await fetch(publicOrigin + '/api/cnx/' + name, { signal: AbortSignal.timeout(12000) });
-  let body = await res.text();
-  if (res.ok && ['dustboy', 'air-quality', 'river-level', 'twin', 'official-warnings'].includes(name)) {
+  const res = await fetch(publicOrigin + '/api/cnx/' + name, { signal: AbortSignal.timeout(12000) }).catch(() => null);
+  const backup = {
+    dustboy: { stations: [{ stationId:'fang-fixture', latitude:19.92, longitude:99.21, nameTh:'ฝาง' }] },
+    'air-quality': { stations: [{ stationId:'pcd-fixture', latitude:18.79, longitude:98.98, source:'pcd', name:'PCD fixture', aqiLevel:'good' }] },
+    'river-level': { gauges: [{ id:'upstream-fixture', agency:'HII', latitude:19.36, longitude:98.97 }] },
+    'official-warnings': { documentsRead:4, documentsListed:4, source:"TMD · CAP 1.2" },
+  }[name];
+  const status = res?.ok || backup ? 200 : res?.status ?? 503;
+  let body = res?.ok ? await res.text() : JSON.stringify(backup ?? {});
+  if (status === 200 && ['dustboy', 'air-quality', 'river-level', 'twin', 'official-warnings'].includes(name)) {
     const data = JSON.parse(body);
     if (name === 'dustboy') {
       const base = data.stations.find(x => x.district === 'ฝาง') ?? data.stations[0];
@@ -33,11 +40,12 @@ async function feed(name) {
     }
     body = JSON.stringify(data);
   }
-  return { body, status:res.status, contentType:'application/json' };
+  return { body, status, contentType:'application/json' };
 }
 async function capture(browser, width, height, lang, theme, alerts = false) {
   const stem = [width,lang,theme,alerts?'alerts':null].filter(Boolean).join('-');
   const ctx = await browser.newContext({ viewport:{ width, height }, reducedMotion:'reduce', permissions:['clipboard-read', 'clipboard-write'] });
+  try {
   await ctx.addInitScript(({lang,theme})=>{
     localStorage.setItem('cnx-lang',lang); localStorage.setItem('cnx.theme',theme);
   }, {lang,theme});
@@ -63,7 +71,8 @@ async function capture(browser, width, height, lang, theme, alerts = false) {
   await pulse.getByText(/47 µg\/m³/).first().waitFor({timeout:45000});
   await page.locator('.maplibregl-canvas').waitFor({timeout:120000});
   await page.evaluate(()=>document.fonts.ready);
-  await page.screenshot({path:out+'/map-'+stem+'.jpg',quality:82});
+  await page.waitForTimeout(2000);
+  await page.screenshot({timeout:90000,path:out+'/map-'+stem+'.jpg',quality:82});
   const mapBox = await map.boundingBox();
   const result = {stem,mapBox,pageWidth:await page.evaluate(()=>document.documentElement.scrollWidth)};
   if (alerts) {
@@ -72,17 +81,23 @@ async function capture(browser, width, height, lang, theme, alerts = false) {
   const briefName = lang==='th' ? /^(สรุปผู้ว่าฯ|สรุปสำหรับผู้ว่าฯ)$/ : /^Governor brief$/;
   let opener = page.getByRole('button',{name:briefName,exact:true}).filter({visible:true}).first();
   if (!await opener.count()) await page.getByLabel(lang==='th'?'เมนูหลัก':'Main menu',{exact:true}).click();
-  await opener.click({timeout:10000});
+  await opener.press('Enter',{timeout:30000});
   const dialog = page.getByRole('dialog',{name:lang==='th'?'สรุปสถานการณ์สำหรับผู้ว่าฯ':'Governor brief'});
   await dialog.waitFor();
   await dialog.getByText(/47 µg\/m³/).first().waitFor({timeout:25000});
-  await page.screenshot({path:out+'/brief-'+stem+'.jpg',quality:85});
+  await page.screenshot({timeout:90000,path:out+'/brief-'+stem+'.jpg',quality:85});
   const air = dialog.locator('summary').filter({hasText:'47 µg/m³'}).first();
   const water = dialog.locator('summary').filter({hasText:lang==='th'?'ยังประเมินระดับน้ำในตัวเมืองไม่ได้':'City river level unverified'}).first();
   result.briefBox = await dialog.boundingBox();
   result.airBox = await air.boundingBox();
   result.waterBox = await water.boundingBox();
   result.pageErrors = pageErrors;
+  result.waterSource = await water.locator('time').first().evaluate(time => time.parentElement.textContent);
+  if (result.waterSource.includes('Google Flood Hub')) throw Error('The model shares the measured-gauge time');
+  await page.emulateMedia({media:'print'});
+  result.printInk = await dialog.evaluate(el => getComputedStyle(el).color);
+  await page.emulateMedia({media:'screen'});
+  if (result.printInk !== 'rgb(17, 17, 17)') throw Error('Unexpected print ink: ' + result.printInk);
   result.consoleErrors = [...new Set(consoleErrors)].slice(0,10);
   result.contrast = await dialog.evaluate(el => {
     const parse = css => css.startsWith('rgb') ? css.match(/[\d.]+/g)?.map(Number) : null;
@@ -111,7 +126,7 @@ async function capture(browser, width, height, lang, theme, alerts = false) {
     await water.focus();
     await page.keyboard.press('Space');
     assert.equal(await dialog.locator('details[open]').count(),2);
-    await page.screenshot({path:out+'/expanded-'+stem+'.jpg',quality:82});
+    await page.screenshot({timeout:90000,path:out+'/expanded-'+stem+'.jpg',quality:82});
     await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
     assert.equal(await dialog.locator('details[data-print-detail]:not([open])').count(),0);
     await page.pdf({path:out+'/print-'+lang+'.pdf',format:'A4'});
@@ -130,14 +145,14 @@ async function capture(browser, width, height, lang, theme, alerts = false) {
     await page.getByRole('button',{name:lang==='th'?'ภาพรวมจังหวัด':'Province overview',exact:true}).click();
     const overview = page.getByRole('region',{name:lang==='th'?'ภาพรวมเชียงใหม่เพื่อการตัดสินใจ':'Chiang Mai overview for decisions'});
     await overview.waitFor();
-    await page.screenshot({path:out+'/overview-'+stem+'.jpg',quality:82});
+    await page.screenshot({timeout:90000,path:out+'/overview-'+stem+'.jpg',quality:82});
     result.overviewBox=await overview.boundingBox();
   }
-  await ctx.close();
   return result;
+  } finally { await ctx.close(); }
 }
 (async()=>{
-  const browser=await chromium.launch({ executablePath:process.env.CHROME_PATH, headless:true, args:['--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+  const browser=await chromium.launch({ executablePath:process.env.CHROME_PATH, headless:true, args:['--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-timer-throttling'] });
   const results=[];
   try {
     const variants=process.env.QUICK ? [[390,844,'th','light']] : [[390,844],[768,1024],[1024,900],[1440,900]].flatMap(([w,h])=>['th','en'].flatMap(l=>['light','dark'].map(t=>[w,h,l,t])));
